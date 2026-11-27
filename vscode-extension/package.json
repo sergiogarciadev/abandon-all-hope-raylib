@@ -1,0 +1,42 @@
+{
+  "name": "abandon-all-hope",
+  "publisher": "sergiogarciadev",
+  "displayName": "Abandon All Hope",
+  "description": "Play Abandon All Hope (Raylib 3D zombie survival shooter) directly inside VS Code.",
+  "version": "0.1.2",
+  "icon": "icon.png",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sergiogarciadev/abandon-all-hope-raylib.git"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "game",
+    "zombie",
+    "survival"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "abandonAllHope.play",
+        "title": "Abandon All Hope: Play Game"
+      }
+    ]
+  },
+  "scripts": {
+    "sync-web": "mkdir -p media && cp ../build-web/abandon_all_hope.js ../build-web/abandon_all_hope.wasm ../build-web/abandon_all_hope.data media/",
+    "package": "npm run sync-web && vsce package",
+    "publish": "npm run sync-web && vsce publish"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.146.0",
+    "@vscode/vsce": "4.1.1"
+  }
+}
