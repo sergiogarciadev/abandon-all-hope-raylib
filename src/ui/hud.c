@@ -122,7 +122,7 @@ void hud_draw(void) {
     }
 
     // Bottom-center: Magazine & Reload bar
-    int ammoY = sh - 54;
+    int ammoY = input_is_touch_device() ? (sh - 78) : (sh - 54);
     if (gState.reloading) {
         int bw = 200, bh = 16;
         int bx = (sw - bw) / 2;
@@ -161,11 +161,13 @@ void hud_draw(void) {
         }
     }
 
-    // Bottom-right: Mute & Pause hints
-    const char *hintRight = gSettings.muted ? "[M] MUTED   [ESC] PAUSE" : "[M] MUTE   [ESC] PAUSE";
-    int hrw = MeasureText(hintRight, 15);
-    DrawText(hintRight, sw - hrw - 20, sh - 28, 15,
-             gSettings.muted ? hex_color(0xd6453c, 220) : (Color){ 170, 180, 195, 190 });
+    // Bottom-right: Mute & Pause hints (desktop only)
+    if (!input_is_touch_device()) {
+        const char *hintRight = gSettings.muted ? "[M] MUTED   [ESC] PAUSE" : "[M] MUTE   [ESC] PAUSE";
+        int hrw = MeasureText(hintRight, 15);
+        DrawText(hintRight, sw - hrw - 20, sh - 28, 15,
+                 gSettings.muted ? hex_color(0xd6453c, 220) : (Color){ 170, 180, 195, 190 });
+    }
 
     // Wave Banner (top-center) — Jim Nightshade horror script
     if (sBannerT > 0.0f) {
@@ -206,5 +208,23 @@ void hud_draw(void) {
         DrawCircleV(right.center, right.radius, (Color){ 10, 12, 18, 95 });
         DrawCircleLinesV(right.center, right.radius, firing ? (Color){ 255, 166, 77, 210 } : (Color){ 220, 130, 80, right.active ? 175 : 105 });
         DrawCircleV(right.knob, right.radius * 0.42f, firing ? (Color){ 255, 166, 77, 220 } : (Color){ 220, 150, 100, right.active ? 175 : 95 });
+
+        // Top-right Reload button
+        Rectangle rBtn = input_reload_button_rect();
+        DrawRectangleRounded(rBtn, 0.2f, 6, (Color){ 14, 17, 24, 175 });
+        DrawRectangleRoundedLinesEx(rBtn, 0.2f, 6, 1.5f, gState.reloading ? hex_color(0xe8d28a, 220) : (Color){ 220, 215, 200, 140 });
+        const char *rLbl = "RELOAD";
+        int rtw = MeasureText(rLbl, 16);
+        DrawText(rLbl, (int)(rBtn.x + (rBtn.width - (float)rtw) * 0.5f), (int)(rBtn.y + (rBtn.height - 16.0f) * 0.5f), 16,
+                 gState.mag <= 3 ? hex_color(0xff8c32, 240) : hex_color(0xe8e2d6, 230));
+
+        // Bottom-center Pause button
+        Rectangle pBtn = input_pause_button_rect();
+        DrawRectangleRounded(pBtn, 0.25f, 6, (Color){ 14, 17, 24, 175 });
+        DrawRectangleRoundedLinesEx(pBtn, 0.25f, 6, 1.5f, (Color){ 180, 190, 205, 130 });
+        const char *pLbl = "PAUSE";
+        int ptw = MeasureText(pLbl, 15);
+        DrawText(pLbl, (int)(pBtn.x + (pBtn.width - (float)ptw) * 0.5f), (int)(pBtn.y + (pBtn.height - 15.0f) * 0.5f), 15,
+                 (Color){ 210, 215, 225, 220 });
     }
 }

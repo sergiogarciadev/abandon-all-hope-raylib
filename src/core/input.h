@@ -27,5 +27,9 @@ VirtualStick input_left_stick(void);
 VirtualStick input_right_stick(void);
 Vector2 input_touch_move(void);
 bool input_touch_aim(Vector2 *dirOut, bool *firingOut);
+Rectangle input_reload_button_rect(void);
+Rectangle input_pause_button_rect(void);
+bool input_touch_reload_pressed(void);
+bool input_touch_pause_pressed(void);
 
 #endif // INPUT_H

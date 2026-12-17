@@ -188,7 +188,7 @@ void game_update(float dt) {
     }
 
     // Pause / Resume toggle
-    if (input_key_pressed(KEY_ESCAPE) || input_key_pressed(KEY_P)) {
+    if (input_key_pressed(KEY_ESCAPE) || input_key_pressed(KEY_P) || input_touch_pause_pressed()) {
         if (gScreen == SCREEN_PLAYING && gState.running && !gState.choosing) {
             gState.paused = true;
             synth_set_paused(true);
@@ -245,6 +245,7 @@ void game_update(float dt) {
         Vector2 touchAim = {0};
         bool touchFiring = false;
         bool hasTouchAim = input_touch_aim(&touchAim, &touchFiring);
+        bool isTouch = input_is_touch_device();
         if (hasTouchAim) {
             float aimLen = hypotf(touchAim.x, touchAim.y);
             if (aimLen > 0.1f) {
@@ -253,7 +254,7 @@ void game_update(float dt) {
                 sAimPoint = (Vector3){ gPlayer.position.x + nx * 8.0f, 0.9f, gPlayer.position.z + nz * 8.0f };
                 gPlayer.rotY = atan2f(nx, nz);
             }
-        } else {
+        } else if (!isTouch) {
             Ray ray = GetScreenToWorldRay(input_mouse_pos(), gScene.camera);
             if (fabsf(ray.direction.y) > 1e-5f) {
                 float t = (0.9f - ray.position.y) / ray.direction.y;
@@ -265,9 +266,10 @@ void game_update(float dt) {
             }
         }
 
-        if (input_key_pressed(KEY_R)) weapon_start_reload();
+        if (input_key_pressed(KEY_R) || input_touch_reload_pressed()) weapon_start_reload();
         gState.fireCd -= dt;
-        if (hasTouchAim ? touchFiring : input_mouse_down(MOUSE_BUTTON_LEFT)) weapon_fire(sAimPoint);
+        bool fireHeld = isTouch ? (hasTouchAim && touchFiring) : (hasTouchAim ? touchFiring : input_mouse_down(MOUSE_BUTTON_LEFT));
+        if (fireHeld) weapon_fire(sAimPoint);
         if (gState.reloading) {
             gState.reloadT += dt;
             if (gState.reloadT >= gState.reloadTime) weapon_finish_reload();

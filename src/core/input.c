@@ -46,6 +46,19 @@ static VirtualStick sRightStick = {0};
 static long sLeftTouchId = -1;
 static long sRightTouchId = -1;
 static long sUiTouchId = -1;
+static bool sTouchReloadPressed = false;
+static bool sTouchPausePressed = false;
+
+Rectangle input_reload_button_rect(void) {
+    int sw = GetScreenWidth();
+    return (Rectangle){ (float)sw - 118.0f, 16.0f, 100.0f, 44.0f };
+}
+
+Rectangle input_pause_button_rect(void) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    return (Rectangle){ ((float)sw - 96.0f) * 0.5f, (float)sh - 38.0f, 96.0f, 30.0f };
+}
 
 static int map_dom_code(const char *code) {
     if (!code) return 0;
@@ -105,6 +118,7 @@ static void update_web_mouse_pos(const EmscriptenMouseEvent *e) {
 
 static EM_BOOL on_web_mouse(int eventType, const EmscriptenMouseEvent *e, void *userData) {
     (void)userData;
+    if (sTouchDevice && sTouchGameplay) return EM_FALSE;
     update_web_mouse_pos(e);
     int btn = e->button;
     if (btn >= 0 && btn < MAX_WEB_BTNS) {
@@ -159,7 +173,11 @@ static EM_BOOL on_web_touch(int eventType, const EmscriptenTouchEvent *e, void *
 
         if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) {
             if (sTouchGameplay) {
-                if (pt.x < (float)sw * 0.5f && sLeftTouchId < 0) {
+                if (CheckCollisionPointRec(pt, input_reload_button_rect())) {
+                    sTouchReloadPressed = true;
+                } else if (CheckCollisionPointRec(pt, input_pause_button_rect())) {
+                    sTouchPausePressed = true;
+                } else if (pt.x < (float)sw * 0.5f && sLeftTouchId < 0) {
                     sLeftTouchId = tp->identifier;
                     sLeftStick.active = true;
                     float d = hypotf(pt.x - sLeftStick.center.x, pt.y - sLeftStick.center.y);
@@ -243,6 +261,8 @@ void input_init(void) {
 void input_end_frame(void) {
     memset(sKeyPressed, 0, sizeof(sKeyPressed));
     memset(sMousePressed, 0, sizeof(sMousePressed));
+    sTouchReloadPressed = false;
+    sTouchPausePressed = false;
 }
 
 bool input_key_down(int key) {
@@ -301,6 +321,14 @@ bool input_touch_aim(Vector2 *dirOut, bool *firingOut) {
     return true;
 }
 
+bool input_touch_reload_pressed(void) {
+    return sTouchReloadPressed;
+}
+
+bool input_touch_pause_pressed(void) {
+    return sTouchPausePressed;
+}
+
 #else
 
 void input_init(void) {}
@@ -329,5 +357,16 @@ bool input_touch_aim(Vector2 *dirOut, bool *firingOut) {
     (void)firingOut;
     return false;
 }
+Rectangle input_reload_button_rect(void) {
+    int sw = GetScreenWidth();
+    return (Rectangle){ (float)sw - 118.0f, 16.0f, 100.0f, 44.0f };
+}
+Rectangle input_pause_button_rect(void) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    return (Rectangle){ ((float)sw - 96.0f) * 0.5f, (float)sh - 38.0f, 96.0f, 30.0f };
+}
+bool input_touch_reload_pressed(void) { return false; }
+bool input_touch_pause_pressed(void) { return false; }
 
 #endif

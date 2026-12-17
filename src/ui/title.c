@@ -7,6 +7,36 @@
 #include "audio/sfx.h"
 #include <math.h>
 #include <stdio.h>
+#if defined(PLATFORM_WEB)
+#include <emscripten/emscripten.h>
+#endif
+
+static bool is_fullscreen_active(void) {
+#if defined(PLATFORM_WEB)
+    return EM_ASM_INT({
+        return (document.fullscreenElement || document.webkitFullscreenElement) ? 1 : 0;
+    }) != 0;
+#else
+    return IsWindowFullscreen();
+#endif
+}
+
+static void toggle_fullscreen_mode(void) {
+#if defined(PLATFORM_WEB)
+    EM_ASM({
+        var el = document.documentElement;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (el.requestFullscreen) el.requestFullscreen();
+            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+    });
+#else
+    ToggleFullscreen();
+#endif
+}
 
 ScreenMode gScreen = SCREEN_TITLE;
 float gSwoopT = -1.0f;
@@ -149,8 +179,12 @@ void title_draw(void) {
         if (ui_button((Rectangle){ bx, by + 128.0f, bw, bh }, "SETTINGS", false)) {
             title_set_screen(SCREEN_SETTINGS);
         }
+        const char *fsLabel = is_fullscreen_active() ? "EXIT FULLSCREEN" : "FULLSCREEN";
+        if (ui_button((Rectangle){ bx, by + 192.0f, bw, bh }, fsLabel, false)) {
+            toggle_fullscreen_mode();
+        }
 #if !defined(PLATFORM_WEB)
-        if (ui_button((Rectangle){ bx, by + 192.0f, bw, bh }, "QUIT", false)) {
+        if (ui_button((Rectangle){ bx, by + 256.0f, bw, bh }, "QUIT", false)) {
             sShouldQuit = true;
         }
 #endif
@@ -261,6 +295,10 @@ void title_draw(void) {
         }
         if (ui_button((Rectangle){ bx, by + 124.0f, bw, bh }, "QUIT TO TITLE", false)) {
             if (sCbs.onQuitToTitle) sCbs.onQuitToTitle();
+        }
+        const char *fsLabel = is_fullscreen_active() ? "EXIT FULLSCREEN" : "FULLSCREEN";
+        if (ui_button((Rectangle){ bx, by + 186.0f, bw, bh }, fsLabel, false)) {
+            toggle_fullscreen_mode();
         }
         return;
     }
