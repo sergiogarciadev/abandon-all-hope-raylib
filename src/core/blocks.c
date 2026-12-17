@@ -228,3 +228,32 @@ Model model_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool fla
     model.materials[0].shader = shader;
     return model;
 }
+
+R3D_Mesh r3d_batch_build_mesh(BlockBatch *b) {
+    R3D_MeshData data = R3D_LoadMeshData(b->count, 0);
+    for (int i = 0; i < b->count; i++) {
+        Vector3 pos = { b->pos[i * 3 + 0], b->pos[i * 3 + 1], b->pos[i * 3 + 2] };
+        Vector3 nrm = { b->nrm[i * 3 + 0], b->nrm[i * 3 + 1], b->nrm[i * 3 + 2] };
+        Vector2 uv  = { b->uv[i * 2 + 0],  b->uv[i * 2 + 1] };
+        Color col   = { b->col[i * 4 + 0], b->col[i * 4 + 1], b->col[i * 4 + 2], b->col[i * 4 + 3] };
+
+        Vector3 up = (fabsf(nrm.y) < 0.99f) ? (Vector3){ 0.0f, 1.0f, 0.0f } : (Vector3){ 1.0f, 0.0f, 0.0f };
+        Vector3 t = Vector3Normalize(Vector3CrossProduct(up, nrm));
+        Vector4 tangent = { t.x, t.y, t.z, 1.0f };
+
+        data.vertices[i] = R3D_MakeVertex(pos, uv, nrm, tangent, col);
+    }
+    data.vertexCount = b->count;
+    R3D_Mesh mesh = R3D_LoadMesh(R3D_PRIMITIVE_TRIANGLES, data, NULL);
+    R3D_UnloadMeshData(data);
+    return mesh;
+}
+
+R3D_Mesh r3d_mesh_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool flat) {
+    BlockBatch b;
+    batch_init(&b);
+    batch_add(&b, blocks, n, rng, NULL, flat);
+    R3D_Mesh m = r3d_batch_build_mesh(&b);
+    batch_free(&b);
+    return m;
+}

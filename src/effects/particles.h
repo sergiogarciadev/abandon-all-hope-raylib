@@ -27,5 +27,6 @@ void spawn_opening_burst(Vector3 pos, Vector3 intoDir, float w, bool isDoor, flo
 
 void effects_update(float dt);
 void effects_draw(void);
+void effects_draw_smoke(void);
 
 #endif // PARTICLES_H

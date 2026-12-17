@@ -6,7 +6,8 @@
 #include <stdbool.h>
 
 #define MAX_ZOMBIES 64
-#define MAX_CORPSES 128
+#define MAX_ALIVE   30
+#define MAX_CORPSES MAX_ALIVE
 
 #define Z_REACH 1.2f
 #define Z_LET_GO 1.5f

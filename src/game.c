@@ -24,7 +24,6 @@
 #include <math.h>
 #include <stddef.h>
 
-#define MAX_ALIVE    30
 #define HURT_IFRAMES 1.5f
 
 static Vector3 sAimPoint = { 0.0f, 0.9f, 5.0f };
@@ -340,13 +339,19 @@ void game_draw(void) {
     BeginDrawing();
     ClearBackground(gScene.fogColor);
 
-    BeginMode3D(gScene.camera);
+    R3D_Begin(gScene.camera);
     world_draw(gPlayer.position);
     player_draw();
     zombies_draw();
     drops_draw();
-    weapon_draw_bullets();
     effects_draw();
+    R3D_End();
+
+    BeginMode3D(gScene.camera);
+    player_draw_muzzle_flash();
+    drops_draw_glow();
+    weapon_draw_bullets();
+    effects_draw_smoke();
     weather_draw();
     EndMode3D();
 

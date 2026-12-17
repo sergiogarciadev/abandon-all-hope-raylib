@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "r3d/r3d.h"
 #include "game.h"
 #include "core/input.h"
 #include "ui/title.h"
@@ -8,6 +9,9 @@
 #endif
 
 static void update_draw_frame(void) {
+    if (IsWindowResized()) {
+        R3D_SetResolution(GetScreenWidth(), GetScreenHeight());
+    }
     float dt = fminf(GetFrameTime(), 0.05f);
     game_update(dt);
     game_draw();

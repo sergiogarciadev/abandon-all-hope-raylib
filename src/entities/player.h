@@ -2,6 +2,7 @@
 #define PLAYER_H
 
 #include "raylib.h"
+#include "r3d/r3d.h"
 #include <stdbool.h>
 
 typedef struct {
@@ -51,20 +52,20 @@ typedef struct {
     float flashRotZ;
     float flashScale;
 
-    // Models
+    // Meshes
     Texture2D plaidTex;
-    Model pelvisModel;
-    Model thighModel;
-    Model shinModel;
-    Model bootModel;
-    Model upperFlannelModel;
-    Model upperGearModel;
-    Model headModel;
-    Model gunModel;
-    Model magModel;
-    Model upperArmModel;
-    Model forearmModel;
-    Model handModel;
+    R3D_Mesh pelvisMesh;
+    R3D_Mesh thighMesh;
+    R3D_Mesh shinMesh;
+    R3D_Mesh bootMesh;
+    R3D_Mesh upperFlannelMesh;
+    R3D_Mesh upperGearMesh;
+    R3D_Mesh headMesh;
+    R3D_Mesh gunMesh;
+    R3D_Mesh magMesh;
+    R3D_Mesh upperArmMesh;
+    R3D_Mesh forearmMesh;
+    R3D_Mesh handMesh;
 } PlayerRig;
 
 extern PlayerRig gPlayer;
@@ -73,6 +74,7 @@ void player_init(void);
 void player_animate(float dt, float mx, float mz);
 void player_muzzle_flash(bool hot);
 void player_draw(void);
+void player_draw_muzzle_flash(void);
 void player_cleanup(void);
 
 #endif // PLAYER_H

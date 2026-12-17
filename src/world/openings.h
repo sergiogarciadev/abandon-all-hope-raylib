@@ -38,11 +38,11 @@ typedef struct {
     int climberIdx; // zombie index or -1
     float jolt, fallT;
 
-    // Rendering meshes/models
-    Model leafModel;
-    Model glassModel;
-    Model barsModel;
-    Model shardsModel;
+    // Rendering meshes
+    R3D_Mesh leafMesh;
+    R3D_Mesh glassMesh;
+    R3D_Mesh barsMesh;
+    R3D_Mesh shardsMesh;
     float leafRotY;
     float fallRotX;
     Vector3 fallPos;
@@ -57,10 +57,10 @@ extern Opening gOpenings[MAX_OPENINGS];
 extern int gOpeningCount;
 
 Opening *make_opening(char axis, float fixed, float u0, float u1, OpeningKind kind, float wallT);
-void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng, Shader shader);
+void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng);
 void reset_openings(void);
 void update_openings(float dt);
-void draw_openings(Shader shader);
+void draw_openings(void);
 void unload_openings(void);
 Opening *shut_at(float x, float z);
 Opening *nearest_opening(Vector3 pos, const Opening *skip);

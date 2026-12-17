@@ -56,7 +56,7 @@ Opening *make_opening(char axis, float fixed, float u0, float u1, OpeningKind ki
     return o;
 }
 
-void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng, Shader shader) {
+void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng) {
     Matrix place = make_transform_yxz(o->x, 0.0f, o->z, 0.0f, o->rotY, 0.0f);
     float hw = o->w * 0.5f;
     SeededRng frng = rng_seed((uint32_t)(roundf(o->x * 7.0f + o->z * 13.0f) + 99));
@@ -88,7 +88,7 @@ void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng, Shader shader) 
         blocks[bc++] = BLKB(0.32f, 0.05f, 0.015f, 0.16f, 0.35f, 0.035f, 0x2a2a2a, 0, 0, 0, 0.005f);
         blocks[bc++] = BLKB(0.32f, 0.05f, 0.015f, 0.16f, lh - 0.35f, 0.035f, 0x2a2a2a, 0, 0, 0, 0.005f);
 
-        o->leafModel = model_from_blocks(blocks, bc, &frng, false, shader);
+        o->leafMesh = r3d_mesh_from_blocks(blocks, bc, &frng, false);
         o->fallPos = (Vector3){ 0.0f, 0.0f, -0.02f };
     } else {
         float h = o->head - o->sill;
@@ -103,13 +103,13 @@ void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng, Shader shader) 
         batch_add(wallB, frame, 4, wrng, &place, false);
 
         BlockSpec glassBlk = BLKB(iw, h - 0.08f, 0.02f, 0, 0, 0, 0x9fb6c9, 0, 0, 0, 0.0f);
-        o->glassModel = model_from_blocks(&glassBlk, 1, &frng, true, shader);
+        o->glassMesh = r3d_mesh_from_blocks(&glassBlk, 1, &frng, true);
 
         BlockSpec bars[2] = {
             BLK(0.05f, h - 0.08f, 0.05f, 0, 0, 0, OP_POST),
             BLK(iw, 0.05f, 0.05f, 0, 0, 0, OP_POST)
         };
-        o->barsModel = model_from_blocks(bars, 2, &frng, false, shader);
+        o->barsMesh = r3d_mesh_from_blocks(bars, 2, &frng, false);
 
         BlockSpec teeth[12];
         for (int i = 0; i < 9; i++) {
@@ -128,7 +128,7 @@ void fit_opening(Opening *o, BlockBatch *wallB, SeededRng *wrng, Shader shader) 
                                 (rng_next(&frng) - 0.5f) * iw, (h - 0.1f) * 0.5f - 0.04f, 0, 0xd8e4ee,
                                 0, 0, PI + (rng_next(&frng) - 0.5f) * 1.2f, 0.0f);
         }
-        o->shardsModel = model_from_blocks(teeth, 12, &frng, true, shader);
+        o->shardsMesh = r3d_mesh_from_blocks(teeth, 12, &frng, true);
     }
     reset_openings();
 }
@@ -172,8 +172,16 @@ void update_openings(float dt) {
     }
 }
 
-void draw_openings(Shader shader) {
-    (void)shader;
+void draw_openings(void) {
+    R3D_Material woodMat = R3D_GetDefaultMaterial();
+    woodMat.orm.roughness = 0.85f;
+    woodMat.orm.metalness = 0.0f;
+
+    R3D_Material glassMat = R3D_GetDefaultMaterial();
+    glassMat.transparencyMode = R3D_TRANSPARENCY_ALPHA;
+    glassMat.orm.roughness = 0.08f;
+    glassMat.orm.metalness = 0.1f;
+
     for (int i = 0; i < gOpeningCount; i++) {
         Opening *o = &gOpenings[i];
         Matrix root = make_transform_yxz(o->x, 0.0f, o->z, 0.0f, o->rotY, 0.0f);
@@ -182,24 +190,21 @@ void draw_openings(Shader shader) {
             Matrix fallM = make_transform_yxz(o->fallPos.x, o->fallPos.y, o->fallPos.z, o->fallRotX, 0.0f, 0.0f);
             Matrix leafM = make_transform_yxz(-hw + JAMB + 0.01f, 0.02f, 0.0f, 0.0f, o->leafRotY, 0.0f);
             Matrix m = MatrixMultiply(MatrixMultiply(leafM, fallM), root);
-            o->leafModel.transform = m;
-            DrawModel(o->leafModel, (Vector3){0}, 1.0f, WHITE);
+            R3D_DrawMeshPro(o->leafMesh, woodMat, m);
         } else {
             float mid = (o->sill + o->head) * 0.5f;
             Matrix paneM = make_transform_yxz(0.0f, mid, o->paneZ, 0.0f, 0.0f, 0.0f);
             Matrix m = MatrixMultiply(paneM, root);
             if (o->barsVisible) {
-                o->barsModel.transform = m;
-                DrawModel(o->barsModel, (Vector3){0}, 1.0f, WHITE);
+                R3D_DrawMeshPro(o->barsMesh, woodMat, m);
             }
             if (o->shardsVisible) {
-                o->shardsModel.transform = m;
-                DrawModel(o->shardsModel, (Vector3){0}, 1.0f, (Color){ 200, 220, 235, 110 });
+                glassMat.albedo.color = (Color){ 200, 220, 235, 110 };
+                R3D_DrawMeshPro(o->shardsMesh, glassMat, m);
             }
             if (o->glassVisible) {
-                o->glassModel.transform = m;
-                Color gc = o->glassCracked ? (Color){ 216, 228, 238, 145 } : (Color){ 159, 182, 201, 80 };
-                DrawModel(o->glassModel, (Vector3){0}, 1.0f, gc);
+                glassMat.albedo.color = o->glassCracked ? (Color){ 216, 228, 238, 145 } : (Color){ 159, 182, 201, 80 };
+                R3D_DrawMeshPro(o->glassMesh, glassMat, m);
             }
         }
     }
@@ -209,11 +214,11 @@ void unload_openings(void) {
     for (int i = 0; i < gOpeningCount; i++) {
         Opening *o = &gOpenings[i];
         if (o->kind == OPENING_DOOR) {
-            UnloadModel(o->leafModel);
+            R3D_UnloadMesh(o->leafMesh);
         } else {
-            UnloadModel(o->glassModel);
-            UnloadModel(o->barsModel);
-            UnloadModel(o->shardsModel);
+            R3D_UnloadMesh(o->glassMesh);
+            R3D_UnloadMesh(o->barsMesh);
+            R3D_UnloadMesh(o->shardsMesh);
         }
     }
     gOpeningCount = 0;

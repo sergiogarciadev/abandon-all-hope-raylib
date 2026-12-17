@@ -24,5 +24,6 @@ void drops_cleanup(void);
 void drops_maybe_spawn(Vector3 pos);
 void drops_update(float dt);
 void drops_draw(void);
+void drops_draw_glow(void);
 
 #endif // DROPS_H

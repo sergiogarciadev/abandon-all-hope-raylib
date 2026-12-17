@@ -1,0 +1,6 @@
+if(TARGET raylib)
+  set(raylib_FOUND TRUE)
+  set(RAYLIB_FOUND TRUE)
+  set(RAYLIB_INCLUDE_DIRS "${raylib_SOURCE_DIR}/src")
+  set(RAYLIB_LIBRARIES "raylib")
+endif()

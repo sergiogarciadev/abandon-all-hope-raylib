@@ -29,17 +29,19 @@ typedef struct {
 
 static BloodParticle gBlood[MAX_BLOOD_PARTICLES];
 static DebrisItem gDebris[MAX_DEBRIS];
-static Model gCasingModel;
-static Model gBoxModel;
+static R3D_Mesh gCasingMesh;
+static R3D_Mesh gBoxMesh;
 
 void effects_init(void) {
     memset(gBlood, 0, sizeof(gBlood));
     memset(gDebris, 0, sizeof(gDebris));
     SeededRng rng = rng_seed(33);
     BlockSpec cas = BLKB(0.05f, 0.05f, 0.12f, 0, 0, 0, 0xc9a14a, 0, 0, 0, 0.012f);
-    gCasingModel = model_from_blocks(&cas, 1, &rng, false, gScene.litShader);
+    gCasingMesh = r3d_mesh_from_blocks(&cas, 1, &rng, false);
+    gCasingMesh.shadowCastMode = R3D_SHADOW_CAST_DISABLED;
     BlockSpec box = BLKB(1.0f, 1.0f, 1.0f, 0, 0, 0, 0xffffff, 0, 0, 0, 0.0f);
-    gBoxModel = model_from_blocks(&box, 1, &rng, true, gScene.litShader);
+    gBoxMesh = r3d_mesh_from_blocks(&box, 1, &rng, true);
+    gBoxMesh.shadowCastMode = R3D_SHADOW_CAST_DISABLED;
 }
 
 void effects_clear(void) {
@@ -48,8 +50,8 @@ void effects_clear(void) {
 }
 
 void effects_cleanup(void) {
-    UnloadModel(gCasingModel);
-    UnloadModel(gBoxModel);
+    R3D_UnloadMesh(gCasingMesh);
+    R3D_UnloadMesh(gBoxMesh);
 }
 
 void spawn_blood(Vector3 pos) {
@@ -158,15 +160,27 @@ void effects_update(float dt) {
 }
 
 void effects_draw(void) {
+    R3D_Material bloodMat = R3D_GetDefaultMaterial();
+    bloodMat.albedo.color = hex_color(0x6a0e0e, 255);
+    bloodMat.orm.roughness = 0.25f;
+    bloodMat.orm.metalness = 0.0f;
+
     // Blood cubes
     for (int i = 0; i < MAX_BLOOD_PARTICLES; i++) {
         BloodParticle *p = &gBlood[i];
         if (!p->active) continue;
         Matrix m = MatrixMultiply(MatrixScale(p->size, p->size, p->size),
                                   MatrixTranslate(p->pos.x, p->pos.y, p->pos.z));
-        gBoxModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = hex_color(0x6a0e0e, 255);
-        DrawMesh(gBoxModel.meshes[0], gBoxModel.materials[0], m);
+        R3D_DrawMeshPro(gBoxMesh, bloodMat, m);
     }
+
+    R3D_Material casingMat = R3D_GetDefaultMaterial();
+    casingMat.orm.roughness = 0.35f;
+    casingMat.orm.metalness = 0.85f;
+
+    R3D_Material debrisMat = R3D_GetDefaultMaterial();
+    debrisMat.orm.roughness = 0.8f;
+    debrisMat.orm.metalness = 0.0f;
 
     // Solid debris
     for (int i = 0; i < MAX_DEBRIS; i++) {
@@ -178,18 +192,26 @@ void effects_draw(void) {
         Matrix m = MatrixMultiply(ms, mr);
 
         if (d->kind == DEBRIS_CASING) {
-            DrawMesh(gCasingModel.meshes[0], gCasingModel.materials[0], mr);
+            R3D_DrawMeshPro(gCasingMesh, casingMat, mr);
         } else {
-            Color c = WHITE;
-            if (d->kind == DEBRIS_MAG) c = hex_color(0x2b2e34, 255);
-            else if (d->kind == DEBRIS_WOOD) c = hex_color(0x6d6352, 255);
-            else if (d->kind == DEBRIS_GLASS) c = (Color){ 159, 182, 201, 140 };
-            gBoxModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = c;
-            DrawMesh(gBoxModel.meshes[0], gBoxModel.materials[0], m);
+            R3D_Material dm = debrisMat;
+            if (d->kind == DEBRIS_MAG) {
+                dm.albedo.color = hex_color(0x2b2e34, 255);
+                dm.orm.metalness = 0.5f;
+                dm.orm.roughness = 0.45f;
+            } else if (d->kind == DEBRIS_WOOD) {
+                dm.albedo.color = hex_color(0x6d6352, 255);
+            } else if (d->kind == DEBRIS_GLASS) {
+                dm.albedo.color = (Color){ 159, 182, 201, 140 };
+                dm.transparencyMode = R3D_TRANSPARENCY_ALPHA;
+                dm.orm.roughness = 0.1f;
+            }
+            R3D_DrawMeshPro(gBoxMesh, dm, m);
         }
     }
-    gBoxModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
+}
 
+void effects_draw_smoke(void) {
     // Gun smoke (transparent)
     for (int i = 0; i < MAX_DEBRIS; i++) {
         DebrisItem *d = &gDebris[i];
