@@ -201,6 +201,8 @@ void game_update(float dt) {
     bool titling = (gScreen == SCREEN_TITLE || gScreen == SCREEN_HOWTO || gScreen == SCREEN_SETTINGS);
     bool paused = (gScreen == SCREEN_PAUSED || (gScreen == SCREEN_SETTINGS && gState.paused));
 
+    input_set_touch_gameplay(gState.running && gScreen == SCREEN_PLAYING && !gState.choosing && !paused);
+
     if (paused) {
         return;
     }
@@ -226,29 +228,46 @@ void game_update(float dt) {
         if (input_key_down(KEY_S) || input_key_down(KEY_DOWN)) mz += 1.0f;
         if (input_key_down(KEY_A) || input_key_down(KEY_LEFT)) mx -= 1.0f;
         if (input_key_down(KEY_D) || input_key_down(KEY_RIGHT)) mx += 1.0f;
+        Vector2 touchMove = input_touch_move();
+        mx += touchMove.x;
+        mz += touchMove.y;
         float len = hypotf(mx, mz);
         if (len > 0.0f) {
-            gPlayer.position.x += (mx / len) * gState.speed * dt;
-            gPlayer.position.z += (mz / len) * gState.speed * dt;
+            float scale = len > 1.0f ? (1.0f / len) : 1.0f;
+            gPlayer.position.x += mx * scale * gState.speed * dt;
+            gPlayer.position.z += mz * scale * gState.speed * dt;
         }
         push_out_of_solids(&gPlayer.position);
         float lim = WORLD_HALF - 0.7f;
         gPlayer.position.x = clampf(gPlayer.position.x, -lim, lim);
         gPlayer.position.z = clampf(gPlayer.position.z, -lim, lim);
 
-        Ray ray = GetScreenToWorldRay(input_mouse_pos(), gScene.camera);
-        if (fabsf(ray.direction.y) > 1e-5f) {
-            float t = (0.9f - ray.position.y) / ray.direction.y;
-            if (t > 0.0f) {
-                sAimPoint.x = ray.position.x + ray.direction.x * t;
-                sAimPoint.z = ray.position.z + ray.direction.z * t;
-                gPlayer.rotY = atan2f(sAimPoint.x - gPlayer.position.x, sAimPoint.z - gPlayer.position.z);
+        Vector2 touchAim = {0};
+        bool touchFiring = false;
+        bool hasTouchAim = input_touch_aim(&touchAim, &touchFiring);
+        if (hasTouchAim) {
+            float aimLen = hypotf(touchAim.x, touchAim.y);
+            if (aimLen > 0.1f) {
+                float nx = touchAim.x / aimLen;
+                float nz = touchAim.y / aimLen;
+                sAimPoint = (Vector3){ gPlayer.position.x + nx * 8.0f, 0.9f, gPlayer.position.z + nz * 8.0f };
+                gPlayer.rotY = atan2f(nx, nz);
+            }
+        } else {
+            Ray ray = GetScreenToWorldRay(input_mouse_pos(), gScene.camera);
+            if (fabsf(ray.direction.y) > 1e-5f) {
+                float t = (0.9f - ray.position.y) / ray.direction.y;
+                if (t > 0.0f) {
+                    sAimPoint.x = ray.position.x + ray.direction.x * t;
+                    sAimPoint.z = ray.position.z + ray.direction.z * t;
+                    gPlayer.rotY = atan2f(sAimPoint.x - gPlayer.position.x, sAimPoint.z - gPlayer.position.z);
+                }
             }
         }
 
         if (input_key_pressed(KEY_R)) weapon_start_reload();
         gState.fireCd -= dt;
-        if (input_mouse_down(MOUSE_BUTTON_LEFT)) weapon_fire(sAimPoint);
+        if (hasTouchAim ? touchFiring : input_mouse_down(MOUSE_BUTTON_LEFT)) weapon_fire(sAimPoint);
         if (gState.reloading) {
             gState.reloadT += dt;
             if (gState.reloadT >= gState.reloadTime) weapon_finish_reload();

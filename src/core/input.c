@@ -1,5 +1,29 @@
 #include "input.h"
+#include "math_util.h"
+#include <math.h>
 #include <string.h>
+
+static void stick_defaults(VirtualStick *left, VirtualStick *right) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    float r = clampf(fminf((float)sw, (float)sh) * 0.11f, 44.0f, 76.0f);
+    float mx = r + 36.0f;
+    float my = r + 36.0f;
+
+    left->radius = r;
+    left->center = (Vector2){ mx, (float)sh - my };
+    if (!left->active) {
+        left->knob = left->center;
+        left->value = (Vector2){ 0.0f, 0.0f };
+    }
+
+    right->radius = r;
+    right->center = (Vector2){ (float)sw - mx, (float)sh - my };
+    if (!right->active) {
+        right->knob = right->center;
+        right->value = (Vector2){ 0.0f, 0.0f };
+    }
+}
 
 #if defined(PLATFORM_WEB)
 #include <emscripten/emscripten.h>
@@ -14,6 +38,14 @@ static bool sMouseDown[MAX_WEB_BTNS];
 static bool sMousePressed[MAX_WEB_BTNS];
 static Vector2 sMousePos = { 0.0f, 0.0f };
 static bool sMouseSeen = false;
+
+static bool sTouchDevice = false;
+static bool sTouchGameplay = false;
+static VirtualStick sLeftStick = {0};
+static VirtualStick sRightStick = {0};
+static long sLeftTouchId = -1;
+static long sRightTouchId = -1;
+static long sUiTouchId = -1;
 
 static int map_dom_code(const char *code) {
     if (!code) return 0;
@@ -52,7 +84,7 @@ static EM_BOOL on_web_key(int eventType, const EmscriptenKeyboardEvent *e, void 
     return EM_FALSE;
 }
 
-static void update_web_mouse_pos(const EmscriptenMouseEvent *e) {
+static Vector2 scale_web_coords(double targetX, double targetY) {
     double cw = EM_ASM_DOUBLE({
         var c = document.getElementById('canvas');
         return c ? c.clientWidth : window.innerWidth;
@@ -63,8 +95,11 @@ static void update_web_mouse_pos(const EmscriptenMouseEvent *e) {
     });
     float sx = cw > 0.0 ? (float)GetScreenWidth() / (float)cw : 1.0f;
     float sy = ch > 0.0 ? (float)GetScreenHeight() / (float)ch : 1.0f;
-    sMousePos.x = (float)e->targetX * sx;
-    sMousePos.y = (float)e->targetY * sy;
+    return (Vector2){ (float)targetX * sx, (float)targetY * sy };
+}
+
+static void update_web_mouse_pos(const EmscriptenMouseEvent *e) {
+    sMousePos = scale_web_coords((double)e->targetX, (double)e->targetY);
     sMouseSeen = true;
 }
 
@@ -83,16 +118,126 @@ static EM_BOOL on_web_mouse(int eventType, const EmscriptenMouseEvent *e, void *
     return EM_FALSE;
 }
 
+static void update_stick_knob(VirtualStick *s, Vector2 pt) {
+    float dx = pt.x - s->center.x;
+    float dy = pt.y - s->center.y;
+    float dist = hypotf(dx, dy);
+    float r = s->radius > 1.0f ? s->radius : 56.0f;
+    if (dist > r) {
+        dx = (dx / dist) * r;
+        dy = (dy / dist) * r;
+    }
+    s->knob = (Vector2){ s->center.x + dx, s->center.y + dy };
+    float normX = dx / r;
+    float normY = dy / r;
+    float mag = hypotf(normX, normY);
+    if (mag < 0.12f) {
+        s->value = (Vector2){ 0.0f, 0.0f };
+    } else {
+        s->value = (Vector2){ normX, normY };
+    }
+}
+
+static void reset_sticks(void) {
+    sLeftTouchId = -1;
+    sRightTouchId = -1;
+    sLeftStick.active = false;
+    sRightStick.active = false;
+    stick_defaults(&sLeftStick, &sRightStick);
+}
+
+static EM_BOOL on_web_touch(int eventType, const EmscriptenTouchEvent *e, void *userData) {
+    (void)userData;
+    sTouchDevice = true;
+    stick_defaults(&sLeftStick, &sRightStick);
+    int sw = GetScreenWidth();
+
+    for (int i = 0; i < e->numTouches; i++) {
+        const EmscriptenTouchPoint *tp = &e->touches[i];
+        if (!tp->isChanged) continue;
+        Vector2 pt = scale_web_coords((double)tp->targetX, (double)tp->targetY);
+
+        if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) {
+            if (sTouchGameplay) {
+                if (pt.x < (float)sw * 0.5f && sLeftTouchId < 0) {
+                    sLeftTouchId = tp->identifier;
+                    sLeftStick.active = true;
+                    float d = hypotf(pt.x - sLeftStick.center.x, pt.y - sLeftStick.center.y);
+                    if (d > sLeftStick.radius * 1.5f) {
+                        sLeftStick.center = pt;
+                    }
+                    update_stick_knob(&sLeftStick, pt);
+                } else if (pt.x >= (float)sw * 0.5f && sRightTouchId < 0) {
+                    sRightTouchId = tp->identifier;
+                    sRightStick.active = true;
+                    float d = hypotf(pt.x - sRightStick.center.x, pt.y - sRightStick.center.y);
+                    if (d > sRightStick.radius * 1.5f) {
+                        sRightStick.center = pt;
+                    }
+                    update_stick_knob(&sRightStick, pt);
+                }
+            } else {
+                sUiTouchId = tp->identifier;
+                sMousePos = pt;
+                sMouseSeen = true;
+                if (!sMouseDown[0]) sMousePressed[0] = true;
+                sMouseDown[0] = true;
+            }
+        } else if (eventType == EMSCRIPTEN_EVENT_TOUCHMOVE) {
+            if (sTouchGameplay) {
+                if (tp->identifier == sLeftTouchId) {
+                    update_stick_knob(&sLeftStick, pt);
+                } else if (tp->identifier == sRightTouchId) {
+                    update_stick_knob(&sRightStick, pt);
+                }
+            } else if (tp->identifier == sUiTouchId) {
+                sMousePos = pt;
+                sMouseSeen = true;
+            }
+        } else if (eventType == EMSCRIPTEN_EVENT_TOUCHEND || eventType == EMSCRIPTEN_EVENT_TOUCHCANCEL) {
+            if (tp->identifier == sLeftTouchId) {
+                sLeftTouchId = -1;
+                sLeftStick.active = false;
+                stick_defaults(&sLeftStick, &sRightStick);
+            }
+            if (tp->identifier == sRightTouchId) {
+                sRightTouchId = -1;
+                sRightStick.active = false;
+                stick_defaults(&sLeftStick, &sRightStick);
+            }
+            if (tp->identifier == sUiTouchId) {
+                sUiTouchId = -1;
+                sMousePos = pt;
+                sMouseDown[0] = false;
+            }
+        }
+    }
+    return EM_TRUE;
+}
+
 void input_init(void) {
     memset(sKeyDown, 0, sizeof(sKeyDown));
     memset(sKeyPressed, 0, sizeof(sKeyPressed));
     memset(sMouseDown, 0, sizeof(sMouseDown));
     memset(sMousePressed, 0, sizeof(sMousePressed));
+    sTouchDevice = EM_ASM_INT({
+        var hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        var mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        return (hasTouch && (coarse || mobileUa)) ? 1 : 0;
+    }) != 0;
+    reset_sticks();
+
     emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, on_web_key);
     emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, on_web_key);
     emscripten_set_mousemove_callback("#canvas", NULL, 1, on_web_mouse);
     emscripten_set_mousedown_callback("#canvas", NULL, 1, on_web_mouse);
     emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, on_web_mouse);
+
+    emscripten_set_touchstart_callback("#canvas", NULL, 1, on_web_touch);
+    emscripten_set_touchmove_callback("#canvas", NULL, 1, on_web_touch);
+    emscripten_set_touchend_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, on_web_touch);
+    emscripten_set_touchcancel_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, on_web_touch);
 }
 
 void input_end_frame(void) {
@@ -120,6 +265,42 @@ bool input_mouse_pressed(int button) {
     return IsMouseButtonPressed(button) || (button >= 0 && button < MAX_WEB_BTNS && sMousePressed[button]);
 }
 
+bool input_is_touch_device(void) {
+    return sTouchDevice;
+}
+
+void input_set_touch_gameplay(bool enabled) {
+    if (sTouchGameplay != enabled) {
+        sTouchGameplay = enabled;
+        if (!enabled) {
+            reset_sticks();
+        }
+    }
+    stick_defaults(&sLeftStick, &sRightStick);
+}
+
+VirtualStick input_left_stick(void) {
+    stick_defaults(&sLeftStick, &sRightStick);
+    return sLeftStick;
+}
+
+VirtualStick input_right_stick(void) {
+    stick_defaults(&sLeftStick, &sRightStick);
+    return sRightStick;
+}
+
+Vector2 input_touch_move(void) {
+    return sLeftStick.active ? sLeftStick.value : (Vector2){ 0.0f, 0.0f };
+}
+
+bool input_touch_aim(Vector2 *dirOut, bool *firingOut) {
+    if (!sRightStick.active) return false;
+    float mag = hypotf(sRightStick.value.x, sRightStick.value.y);
+    if (dirOut) *dirOut = sRightStick.value;
+    if (firingOut) *firingOut = (mag > 0.22f);
+    return true;
+}
+
 #else
 
 void input_init(void) {}
@@ -129,5 +310,24 @@ bool input_key_pressed(int key) { return IsKeyPressed(key); }
 Vector2 input_mouse_pos(void) { return GetMousePosition(); }
 bool input_mouse_down(int button) { return IsMouseButtonDown(button); }
 bool input_mouse_pressed(int button) { return IsMouseButtonPressed(button); }
+
+bool input_is_touch_device(void) { return false; }
+void input_set_touch_gameplay(bool enabled) { (void)enabled; }
+VirtualStick input_left_stick(void) {
+    VirtualStick l = {0}, r = {0};
+    stick_defaults(&l, &r);
+    return l;
+}
+VirtualStick input_right_stick(void) {
+    VirtualStick l = {0}, r = {0};
+    stick_defaults(&l, &r);
+    return r;
+}
+Vector2 input_touch_move(void) { return (Vector2){ 0.0f, 0.0f }; }
+bool input_touch_aim(Vector2 *dirOut, bool *firingOut) {
+    (void)dirOut;
+    (void)firingOut;
+    return false;
+}
 
 #endif

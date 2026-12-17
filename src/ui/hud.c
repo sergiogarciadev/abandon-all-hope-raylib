@@ -2,6 +2,7 @@
 #include "fonts.h"
 #include "core/state.h"
 #include "core/storage.h"
+#include "core/input.h"
 #include "core/math_util.h"
 #include "entities/zombies.h"
 #include "raylib.h"
@@ -189,5 +190,21 @@ void hud_draw(void) {
         int tw = MeasureText(sToastMsg, 20);
         DrawRectangle((sw - tw) / 2 - 14, sh - 122, tw + 28, 32, (Color){ 12, 14, 18, (uint8_t)(fade * 190.0f) });
         DrawText(sToastMsg, (sw - tw) / 2, sh - 116, 20, (Color){ 240, 244, 248, a });
+    }
+
+    // Virtual touch controls (Web mobile)
+    if (input_is_touch_device() && gState.running && !gState.choosing) {
+        VirtualStick left = input_left_stick();
+        VirtualStick right = input_right_stick();
+
+        DrawCircleV(left.center, left.radius, (Color){ 10, 12, 18, 95 });
+        DrawCircleLinesV(left.center, left.radius, (Color){ 220, 215, 200, left.active ? 170 : 100 });
+        DrawCircleV(left.knob, left.radius * 0.42f, (Color){ 220, 215, 200, left.active ? 185 : 95 });
+
+        float rightMag = hypotf(right.value.x, right.value.y);
+        bool firing = right.active && rightMag > 0.22f;
+        DrawCircleV(right.center, right.radius, (Color){ 10, 12, 18, 95 });
+        DrawCircleLinesV(right.center, right.radius, firing ? (Color){ 255, 166, 77, 210 } : (Color){ 220, 130, 80, right.active ? 175 : 105 });
+        DrawCircleV(right.knob, right.radius * 0.42f, firing ? (Color){ 255, 166, 77, 220 } : (Color){ 220, 150, 100, right.active ? 175 : 95 });
     }
 }
