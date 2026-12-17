@@ -10,15 +10,18 @@ static void stick_defaults(VirtualStick *left, VirtualStick *right) {
     float mx = r + 36.0f;
     float my = r + 36.0f;
 
+    float lx = mx + ((float)sw * 0.5f - mx) * 0.20f;
+    float cy = ((float)sh - my) + ((float)sh * 0.5f - ((float)sh - my)) * 0.20f;
+
     left->radius = r;
-    left->center = (Vector2){ mx, (float)sh - my };
+    left->center = (Vector2){ lx, cy };
     if (!left->active) {
         left->knob = left->center;
         left->value = (Vector2){ 0.0f, 0.0f };
     }
 
     right->radius = r;
-    right->center = (Vector2){ (float)sw - mx, (float)sh - my };
+    right->center = (Vector2){ (float)sw - lx, cy };
     if (!right->active) {
         right->knob = right->center;
         right->value = (Vector2){ 0.0f, 0.0f };
@@ -51,7 +54,8 @@ static bool sTouchPausePressed = false;
 
 Rectangle input_reload_button_rect(void) {
     int sw = GetScreenWidth();
-    return (Rectangle){ (float)sw - 118.0f, 16.0f, 100.0f, 44.0f };
+    int sh = GetScreenHeight();
+    return (Rectangle){ (float)sw - 118.0f, ((float)sh - 44.0f) * 0.5f, 100.0f, 44.0f };
 }
 
 Rectangle input_pause_button_rect(void) {
@@ -359,7 +363,8 @@ bool input_touch_aim(Vector2 *dirOut, bool *firingOut) {
 }
 Rectangle input_reload_button_rect(void) {
     int sw = GetScreenWidth();
-    return (Rectangle){ (float)sw - 118.0f, 16.0f, 100.0f, 44.0f };
+    int sh = GetScreenHeight();
+    return (Rectangle){ (float)sw - 118.0f, ((float)sh - 44.0f) * 0.5f, 100.0f, 44.0f };
 }
 Rectangle input_pause_button_rect(void) {
     int sw = GetScreenWidth();
