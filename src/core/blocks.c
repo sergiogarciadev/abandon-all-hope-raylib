@@ -229,6 +229,7 @@ Model model_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool fla
     return model;
 }
 
+#if !defined(PLATFORM_WEB)
 R3D_Mesh r3d_batch_build_mesh(BlockBatch *b) {
     R3D_MeshData data = R3D_LoadMeshData(b->count, 0);
     for (int i = 0; i < b->count; i++) {
@@ -257,3 +258,4 @@ R3D_Mesh r3d_mesh_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bo
     batch_free(&b);
     return m;
 }
+#endif

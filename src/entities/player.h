@@ -2,7 +2,9 @@
 #define PLAYER_H
 
 #include "raylib.h"
+#if !defined(PLATFORM_WEB)
 #include "r3d/r3d.h"
+#endif
 #include <stdbool.h>
 
 typedef struct {
@@ -52,8 +54,22 @@ typedef struct {
     float flashRotZ;
     float flashScale;
 
-    // Meshes
+    // Meshes / Models
     Texture2D plaidTex;
+#if defined(PLATFORM_WEB)
+    Model pelvisModel;
+    Model thighModel;
+    Model shinModel;
+    Model bootModel;
+    Model upperFlannelModel;
+    Model upperGearModel;
+    Model headModel;
+    Model gunModel;
+    Model magModel;
+    Model upperArmModel;
+    Model forearmModel;
+    Model handModel;
+#else
     R3D_Mesh pelvisMesh;
     R3D_Mesh thighMesh;
     R3D_Mesh shinMesh;
@@ -66,6 +82,7 @@ typedef struct {
     R3D_Mesh upperArmMesh;
     R3D_Mesh forearmMesh;
     R3D_Mesh handMesh;
+#endif
 } PlayerRig;
 
 extern PlayerRig gPlayer;

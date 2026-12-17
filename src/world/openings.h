@@ -38,11 +38,18 @@ typedef struct {
     int climberIdx; // zombie index or -1
     float jolt, fallT;
 
+#if defined(PLATFORM_WEB)
+    Model leafModel;
+    Model glassModel;
+    Model barsModel;
+    Model shardsModel;
+#else
     // Rendering meshes
     R3D_Mesh leafMesh;
     R3D_Mesh glassMesh;
     R3D_Mesh barsMesh;
     R3D_Mesh shardsMesh;
+#endif
     float leafRotY;
     float fallRotX;
     Vector3 fallPos;

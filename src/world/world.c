@@ -235,12 +235,28 @@ void world_init(void) {
 
     // Ground plane
     gWorld.groundTex = make_ground_texture();
+#if defined(PLATFORM_WEB)
+    Mesh groundMesh = GenMeshPlane(200.0f, 200.0f, 1, 1);
+    for (int i = 0; i < groundMesh.vertexCount; i++) {
+        groundMesh.texcoords[i * 2 + 0] *= 25.0f;
+        groundMesh.texcoords[i * 2 + 1] *= 25.0f;
+    }
+    UpdateMeshBuffer(groundMesh, 1, groundMesh.texcoords, groundMesh.vertexCount * 2 * (int)sizeof(float), 0);
+    gWorld.groundModel = LoadModelFromMesh(groundMesh);
+    gWorld.groundModel.materials[0].shader = gScene.litShader;
+    gWorld.groundModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = gWorld.groundTex;
+
+    BlockSpec baseBlk = BLKB(WORLD_HALF * 2.0f + WALL_T, 0.4f, WORLD_HALF * 2.0f + WALL_T, 0, -0.28f, 0, 0x150f0a, 0, 0, 0, 0.0f);
+    SeededRng brng0 = rng_seed(1);
+    gWorld.floorBaseModel = model_from_blocks(&baseBlk, 1, &brng0, true, gScene.litShader);
+#else
     gWorld.groundMesh = R3D_GenMeshPlane(200.0f, 200.0f, 1, 1);
 
     // Cabin subfloor base
     BlockSpec baseBlk = BLKB(WORLD_HALF * 2.0f + WALL_T, 0.4f, WORLD_HALF * 2.0f + WALL_T, 0, -0.28f, 0, 0x150f0a, 0, 0, 0, 0.0f);
     SeededRng brng0 = rng_seed(1);
     gWorld.floorBaseMesh = r3d_mesh_from_blocks(&baseBlk, 1, &brng0, true);
+#endif
 
     // Cabin plank floor + rug + debris
     BlockBatch floorB;
@@ -292,7 +308,12 @@ void world_init(void) {
         BlockSpec sb = BLKB(stains[i][2], 0.006f, stains[i][2] * 0.45f, 0, 0.004f, 0, 0x2a0b09, 0, 0, 0, 0.002f);
         batch_add(&floorB, &sb, 1, &frng, &sm, false);
     }
+#if defined(PLATFORM_WEB)
+    gWorld.floorModel = LoadModelFromMesh(batch_build_mesh(&floorB));
+    gWorld.floorModel.materials[0].shader = gScene.litShader;
+#else
     gWorld.floorMesh = r3d_batch_build_mesh(&floorB);
+#endif
     batch_free(&floorB);
 
     // Cabin walls + openings + interior props
@@ -336,7 +357,12 @@ void world_init(void) {
         BLKB(0.035f, 0.42f, 0.34f, IN_E - 0.02f, 1.6f, -5.0f, 0x55606a, 0, 0, 0, 0.005f),
     };
     batch_add(&wallB, interior, 22, &wrng, NULL, false);
+#if defined(PLATFORM_WEB)
+    gWorld.wallModel = LoadModelFromMesh(batch_build_mesh(&wallB));
+    gWorld.wallModel.materials[0].shader = gScene.litShader;
+#else
     gWorld.wallMesh = r3d_batch_build_mesh(&wallB);
+#endif
     batch_free(&wallB);
 
     // Yard props
@@ -456,6 +482,108 @@ void world_init(void) {
     batch_add(&yard, fallen, 3, &yrng, &logM, false);
     add_clearing(-13.5f, 4.0f, 3.0f);
 
+#if defined(PLATFORM_WEB)
+    gWorld.yardModel = LoadModelFromMesh(batch_build_mesh(&yard));
+    gWorld.yardModel.materials[0].shader = gScene.litShader;
+    batch_free(&yard);
+
+    BlockSpec lgBlk = BLKB(0.2f, 0.26f, 0.2f, 0, 0, 0, 0x2a1a08, 0, 0, 0, 0.0f);
+    SeededRng lrng = rng_seed(2);
+    gWorld.lanternGlassModel = model_from_blocks(&lgBlk, 1, &lrng, true, gScene.litShader);
+
+    SeededRng trng = rng_seed(77);
+    BlockSpec tBlocks[16];
+    int tc;
+    SeededRng bakeRng;
+
+    tc = build_pine_blocks(tBlocks, 4, 3.0f, 1.05f, 1.6f);
+    bakeRng = rng_seed(1); gWorld.treeModelsNear[0] = model_from_blocks(tBlocks, tc, &bakeRng, false, gScene.litShader);
+    bakeRng = rng_seed(1); gWorld.treeModelsFar[0]  = model_from_blocks(tBlocks, tc, &bakeRng, true, gScene.litShader);
+
+    tc = build_pine_blocks(tBlocks, 3, 2.6f, 0.95f, 1.2f);
+    bakeRng = rng_seed(1); gWorld.treeModelsNear[1] = model_from_blocks(tBlocks, tc, &bakeRng, false, gScene.litShader);
+    bakeRng = rng_seed(1); gWorld.treeModelsFar[1]  = model_from_blocks(tBlocks, tc, &bakeRng, true, gScene.litShader);
+
+    tc = build_pine_blocks(tBlocks, 6, 1.8f, 0.75f, 1.3f);
+    bakeRng = rng_seed(1); gWorld.treeModelsNear[2] = model_from_blocks(tBlocks, tc, &bakeRng, false, gScene.litShader);
+    bakeRng = rng_seed(1); gWorld.treeModelsFar[2]  = model_from_blocks(tBlocks, tc, &bakeRng, true, gScene.litShader);
+
+    tc = build_oak_blocks(tBlocks, &trng);
+    bakeRng = rng_seed(1); gWorld.treeModelsNear[3] = model_from_blocks(tBlocks, tc, &bakeRng, false, gScene.litShader);
+    bakeRng = rng_seed(1); gWorld.treeModelsFar[3]  = model_from_blocks(tBlocks, tc, &bakeRng, true, gScene.litShader);
+
+    tc = build_dead_blocks(tBlocks, &trng);
+    bakeRng = rng_seed(1); gWorld.treeModelsNear[4] = model_from_blocks(tBlocks, tc, &bakeRng, false, gScene.litShader);
+    bakeRng = rng_seed(1); gWorld.treeModelsFar[4]  = model_from_blocks(tBlocks, tc, &bakeRng, true, gScene.litShader);
+
+    const float treeWeights[5] = { 38, 18, 22, 13, 9 };
+    const float treeTotal = 100.0f;
+    for (int i = 0; i < FOREST_COUNT; i++) {
+        float rad = sqrtf(13.0f * 13.0f + rnd01() * (70.0f * 70.0f - 13.0f * 13.0f));
+        float ang = rnd01() * 2.0f * PI;
+        float x = cosf(ang) * rad, z = sinf(ang) * rad;
+        if (in_clearing(x, z, 0.8f)) continue;
+        float r = rnd01() * treeTotal;
+        int k = 0;
+        while (k < 4 && (r -= treeWeights[k]) > 0.0f) k++;
+        float s = 0.85f + rnd01() * 0.45f;
+        float sy = s * (0.9f + rnd01() * 0.3f);
+        Matrix mS = MatrixScale(s, sy, s);
+        Matrix mR = MatrixRotateY(rnd01() * 2.0f * PI);
+        Matrix mT = MatrixTranslate(x, GROUND_Y, z);
+        uint8_t tv = (uint8_t)((0.8f + rnd01() * 0.3f) * 255.0f);
+        gWorld.trees[gWorld.treeCount++] = (PropInstance){
+            .transform = MatrixMultiply(MatrixMultiply(mS, mR), mT),
+            .tint = (Color){ tv, tv, tv, 255 },
+            .kind = k, .x = x, .z = z, .far = rad >= 24.0f
+        };
+    }
+
+    SeededRng brushRng = rng_seed(91);
+    BlockSpec tuft[6];
+    for (int i = 0; i < 6; i++) {
+        float a = (float)i * 1.05f + rng_next(&brushRng);
+        float h = 0.25f + rng_next(&brushRng) * 0.25f;
+        tuft[i] = BLKB(0.05f, h, 0.05f, cosf(a) * 0.07f, h * 0.5f, sinf(a) * 0.07f,
+                       rng_next(&brushRng) < 0.5f ? 0x2d3b1e : 0x3a4826, sinf(a) * 0.35f, 0, -cosf(a) * 0.35f, 0.0f);
+    }
+    gWorld.brushModels[0] = model_from_blocks(tuft, 6, &brushRng, true, gScene.litShader);
+
+    BlockSpec fern[7];
+    for (int i = 0; i < 7; i++) {
+        float a = (float)i * 0.9f;
+        fern[i] = BLKB(0.11f, 0.03f, 0.6f, sinf(a) * 0.28f, 0.12f, cosf(a) * 0.28f, 0x2c4a22, -0.35f, a, 0, 0.0f);
+    }
+    gWorld.brushModels[1] = model_from_blocks(fern, 7, &brushRng, true, gScene.litShader);
+
+    BlockSpec rock[2] = {
+        BLKB(0.5f, 0.32f, 0.42f, 0, 0.12f, 0, 0x3a3834, 0, 0.3f, 0.1f, 0.1f),
+        BLKB(0.3f, 0.22f, 0.3f, 0.24f, 0.08f, 0.14f, 0x33312d, 0, 0.9f, 0, 0.08f)
+    };
+    gWorld.brushModels[2] = model_from_blocks(rock, 2, &brushRng, false, gScene.litShader);
+
+    const float brushWeights[3] = { 60, 25, 15 };
+    for (int i = 0; i < BRUSH_COUNT; i++) {
+        float rad = sqrtf(10.6f * 10.6f + rnd01() * (28.0f * 28.0f - 10.6f * 10.6f));
+        float ang = rnd01() * 2.0f * PI;
+        float x = cosf(ang) * rad, z = sinf(ang) * rad;
+        if (in_clearing(x, z, 0.0f)) continue;
+        float r = rnd01() * 100.0f;
+        int k = 0;
+        while (k < 2 && (r -= brushWeights[k]) > 0.0f) k++;
+        float s = 0.7f + rnd01() * 0.7f;
+        float sy = s * (0.9f + rnd01() * 0.3f);
+        Matrix mS = MatrixScale(s, sy, s);
+        Matrix mR = MatrixRotateY(rnd01() * 2.0f * PI);
+        Matrix mT = MatrixTranslate(x, GROUND_Y, z);
+        uint8_t tv = (uint8_t)((0.75f + rnd01() * 0.4f) * 255.0f);
+        gWorld.brush[gWorld.brushCount++] = (PropInstance){
+            .transform = MatrixMultiply(MatrixMultiply(mS, mR), mT),
+            .tint = (Color){ tv, tv, tv, 255 },
+            .kind = k, .x = x, .z = z, .far = false
+        };
+    }
+#else
     gWorld.yardMesh = r3d_batch_build_mesh(&yard);
     batch_free(&yard);
 
@@ -637,6 +765,7 @@ void world_init(void) {
         }
         MemFree(brushBuf[k]);
     }
+#endif
 
     gWorld.moonTex = make_moon_texture();
     init_solids_nav();
@@ -652,6 +781,43 @@ void world_update(float dt, float weatherLevel) {
 }
 
 void world_draw(Vector3 camTarget) {
+#if defined(PLATFORM_WEB)
+    int useTex = 1;
+    SetShaderValue(gScene.litShader, gScene.locUseTex, &useTex, SHADER_UNIFORM_INT);
+    DrawModel(gWorld.groundModel, (Vector3){ 0.0f, GROUND_Y, 0.0f }, 1.0f, WHITE);
+    useTex = 0;
+    SetShaderValue(gScene.litShader, gScene.locUseTex, &useTex, SHADER_UNIFORM_INT);
+
+    DrawModel(gWorld.floorBaseModel, (Vector3){0}, 1.0f, WHITE);
+    DrawModel(gWorld.floorModel, (Vector3){0}, 1.0f, WHITE);
+    DrawModel(gWorld.wallModel, (Vector3){0}, 1.0f, WHITE);
+    DrawModel(gWorld.yardModel, (Vector3){0}, 1.0f, WHITE);
+
+    float em = 0.55f * (gWorld.lanternIntensity / 1.6f);
+    float emVec[3] = { 1.0f * em, 0.69f * em, 0.31f * em };
+    SetShaderValue(gScene.litShader, gScene.locEmissive, emVec, SHADER_UNIFORM_VEC3);
+    DrawModel(gWorld.lanternGlassModel, (Vector3){ 2.26f, 1.84f, 11.3f }, 1.0f, WHITE);
+    float zero[3] = { 0, 0, 0 };
+    SetShaderValue(gScene.litShader, gScene.locEmissive, zero, SHADER_UNIFORM_VEC3);
+
+    float maxD2 = (gScene.fogFar + 8.0f) * (gScene.fogFar + 8.0f);
+    for (int i = 0; i < gWorld.treeCount; i++) {
+        PropInstance *p = &gWorld.trees[i];
+        float dx = p->x - camTarget.x, dz = p->z - camTarget.z;
+        if (dx * dx + dz * dz > maxD2) continue;
+        Model *m = p->far ? &gWorld.treeModelsFar[p->kind] : &gWorld.treeModelsNear[p->kind];
+        DrawMesh(m->meshes[0], m->materials[0], p->transform);
+    }
+    for (int i = 0; i < gWorld.brushCount; i++) {
+        PropInstance *p = &gWorld.brush[i];
+        float dx = p->x - camTarget.x, dz = p->z - camTarget.z;
+        if (dx * dx + dz * dz > maxD2) continue;
+        Model *m = &gWorld.brushModels[p->kind];
+        DrawMesh(m->meshes[0], m->materials[0], p->transform);
+    }
+
+    draw_openings();
+#else
     R3D_Material groundMat = R3D_GetDefaultMaterial();
     groundMat.albedo.texture = gWorld.groundTex;
     groundMat.uvScale = (Vector2){ 25.0f, 25.0f };
@@ -695,9 +861,26 @@ void world_draw(Vector3 camTarget) {
     }
 
     draw_openings();
+#endif
 }
 
 void world_cleanup(void) {
+#if defined(PLATFORM_WEB)
+    UnloadModel(gWorld.groundModel);
+    UnloadTexture(gWorld.groundTex);
+    UnloadModel(gWorld.floorBaseModel);
+    UnloadModel(gWorld.floorModel);
+    UnloadModel(gWorld.wallModel);
+    UnloadModel(gWorld.yardModel);
+    UnloadModel(gWorld.lanternGlassModel);
+    for (int i = 0; i < 5; i++) {
+        UnloadModel(gWorld.treeModelsNear[i]);
+        UnloadModel(gWorld.treeModelsFar[i]);
+    }
+    for (int i = 0; i < 3; i++) {
+        UnloadModel(gWorld.brushModels[i]);
+    }
+#else
     R3D_UnloadMesh(gWorld.groundMesh);
     UnloadTexture(gWorld.groundTex);
     R3D_UnloadMesh(gWorld.floorBaseMesh);
@@ -715,6 +898,7 @@ void world_cleanup(void) {
         R3D_UnloadMesh(gWorld.brushMeshes[i]);
         if (gWorld.brushKindCount[i] > 0) R3D_UnloadInstanceBuffer(gWorld.brushInst[i]);
     }
+#endif
     UnloadTexture(gWorld.moonTex);
     unload_openings();
 }

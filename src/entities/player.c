@@ -64,6 +64,28 @@ void player_init(void) {
         BLK(0.12f, 0.17f, 0.17f, 0.36f, 0.02f, 0.04f, 0x3a3e27),
         BLK(0.07f, 0.28f, 0.1f, -0.35f, -0.04f, -0.03f, 0x5e3f27),
     };
+#if defined(PLATFORM_WEB)
+    gPlayer.pelvisModel = model_from_blocks(pelvisB, 5, &rng, false, gScene.litShader);
+    BlockSpec thighB = BLK(0.26f, P_THIGH + 0.08f, 0.29f, 0, 0, 0, 0x39404d);
+    gPlayer.thighModel = model_from_blocks(&thighB, 1, &rng, false, gScene.litShader);
+    BlockSpec shinB[2] = {
+        BLK(0.24f, P_SHIN + 0.06f, 0.27f, 0, 0, 0, 0x39404d),
+        BLK(0.2f, 0.17f, 0.07f, 0, P_SHIN * 0.5f - 0.03f, 0.15f, 0x3a3e27),
+    };
+    gPlayer.shinModel = model_from_blocks(shinB, 2, &rng, false, gScene.litShader);
+    BlockSpec bootB[3] = {
+        BLK(0.27f, 0.17f, 0.29f, 0, 0, -0.01f, 0x5e3f27),
+        BLK(0.27f, 0.1f, 0.42f, 0, -0.08f, 0.06f, 0x5e3f27),
+        BLKB(0.29f, 0.05f, 0.45f, 0, -0.13f, 0.06f, 0x17130f, 0, 0, 0, 0.015f),
+    };
+    gPlayer.bootModel = model_from_blocks(bootB, 3, &rng, false, gScene.litShader);
+    BlockSpec flannelB[2] = {
+        BLK(0.74f, 0.6f, 0.42f, 0, 0.36f, 0, 0xffffff),
+        BLK(0.84f, 0.26f, 0.46f, 0, 0.62f, 0, 0xffffff),
+    };
+    gPlayer.upperFlannelModel = model_from_blocks(flannelB, 2, &rng, false, gScene.litShader);
+    gPlayer.upperFlannelModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = gPlayer.plaidTex;
+#else
     gPlayer.pelvisMesh = r3d_mesh_from_blocks(pelvisB, 5, &rng, false);
 
     // Legs
@@ -89,6 +111,7 @@ void player_init(void) {
         BLK(0.84f, 0.26f, 0.46f, 0, 0.62f, 0, 0xffffff),
     };
     gPlayer.upperFlannelMesh = r3d_mesh_from_blocks(flannelB, 2, &rng, false);
+#endif
 
     BlockSpec gearB[13] = {
         BLK(0.5f, 0.1f, 0.4f, 0, 0.78f, -0.02f, 0xa88d68),
@@ -105,7 +128,11 @@ void player_init(void) {
         BLKB(0.05f, 0.19f, 0.19f, -0.2f, 0.66f, -0.36f, 0x5e3f27, 0, 0, 0, 0.01f),
         BLKB(0.05f, 0.19f, 0.19f,  0.2f, 0.66f, -0.36f, 0x5e3f27, 0, 0, 0, 0.01f),
     };
+#if defined(PLATFORM_WEB)
+    gPlayer.upperGearModel = model_from_blocks(gearB, 13, &rng, false, gScene.litShader);
+#else
     gPlayer.upperGearMesh = r3d_mesh_from_blocks(gearB, 13, &rng, false);
+#endif
 
     // Head
     BlockSpec headB[16] = {
@@ -126,7 +153,11 @@ void player_init(void) {
         BLK(0.58f, 0.1f, 0.56f, 0, 0.49f, -0.01f, 0xb9501f),
         BLK(0.55f, 0.2f, 0.53f, 0, 0.6f, -0.01f, 0xe0662a),
     };
+#if defined(PLATFORM_WEB)
+    gPlayer.headModel = model_from_blocks(headB, 16, &rng, false, gScene.litShader);
+#else
     gPlayer.headMesh = r3d_mesh_from_blocks(headB, 16, &rng, false);
+#endif
 
     // Rifle
     BlockSpec gunB[16] = {
@@ -147,6 +178,25 @@ void player_init(void) {
         BLKB(0.04f, 0.07f, 0.04f, 0, 0.11f, 0.56f, 0x2b2e34, 0, 0, 0, 0.01f),
         BLKB(0.18f, 0.06f, 0.18f, 0, 0.72f, -0.01f, 0xe0662a, 0, 0, 0, 0.02f), // knit top unused slot -> keep 15
     };
+#if defined(PLATFORM_WEB)
+    gPlayer.gunModel = model_from_blocks(gunB, 15, &rng, false, gScene.litShader);
+    BlockSpec magB = BLKR(0.09f, 0.24f, 0.12f, 0, 0, 0, 0x2b2e34, -0.12f, 0, 0);
+    gPlayer.magModel = model_from_blocks(&magB, 1, &rng, false, gScene.litShader);
+    BlockSpec upArmB[2] = {
+        BLK(0.2f, P_UPPER_ARM + 0.1f, 0.21f, 0, 0, 0, 0xffffff),
+        BLK(0.25f, 0.24f, 0.25f, 0, P_UPPER_ARM * 0.5f, 0, 0xffffff),
+    };
+    gPlayer.upperArmModel = model_from_blocks(upArmB, 2, &rng, false, gScene.litShader);
+    gPlayer.upperArmModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = gPlayer.plaidTex;
+    BlockSpec foreB[2] = {
+        BLK(0.18f, P_FOREARM + 0.08f, 0.19f, 0, 0, 0, 0xffffff),
+        BLK(0.21f, 0.08f, 0.22f, 0, -P_FOREARM * 0.5f + 0.05f, 0, 0xb99d74),
+    };
+    gPlayer.forearmModel = model_from_blocks(foreB, 2, &rng, false, gScene.litShader);
+    gPlayer.forearmModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = gPlayer.plaidTex;
+    BlockSpec handB = BLK(0.14f, 0.15f, 0.17f, 0, 0, 0, 0xe0915c);
+    gPlayer.handModel = model_from_blocks(&handB, 1, &rng, false, gScene.litShader);
+#else
     gPlayer.gunMesh = r3d_mesh_from_blocks(gunB, 15, &rng, false);
 
     BlockSpec magB = BLKR(0.09f, 0.24f, 0.12f, 0, 0, 0, 0x2b2e34, -0.12f, 0, 0);
@@ -167,6 +217,7 @@ void player_init(void) {
 
     BlockSpec handB = BLK(0.14f, 0.15f, 0.17f, 0, 0, 0, 0xe0915c);
     gPlayer.handMesh = r3d_mesh_from_blocks(&handB, 1, &rng, false);
+#endif
 }
 
 void player_muzzle_flash(bool hot) {
@@ -372,6 +423,31 @@ void player_animate(float dt, float mx, float mz) {
 void player_draw(void) {
     if (!gPlayer.visible) return;
 
+#if defined(PLATFORM_WEB)
+    DrawMesh(gPlayer.pelvisModel.meshes[0], gPlayer.pelvisModel.materials[0], gPlayer.mPelvis);
+    for (int i = 0; i < 2; i++) {
+        DrawMesh(gPlayer.thighModel.meshes[0], gPlayer.thighModel.materials[0], gPlayer.mThigh[i]);
+        DrawMesh(gPlayer.shinModel.meshes[0],  gPlayer.shinModel.materials[0],  gPlayer.mShin[i]);
+        DrawMesh(gPlayer.bootModel.meshes[0],  gPlayer.bootModel.materials[0],  gPlayer.mBoot[i]);
+    }
+    DrawMesh(gPlayer.upperGearModel.meshes[0], gPlayer.upperGearModel.materials[0], gPlayer.mUpper);
+    DrawMesh(gPlayer.headModel.meshes[0],      gPlayer.headModel.materials[0],      gPlayer.mHead);
+    DrawMesh(gPlayer.gunModel.meshes[0],       gPlayer.gunModel.materials[0],       gPlayer.mGun);
+    if (gPlayer.magVisible)      DrawMesh(gPlayer.magModel.meshes[0], gPlayer.magModel.materials[0], gPlayer.mMag);
+    if (gPlayer.spareMagVisible) DrawMesh(gPlayer.magModel.meshes[0], gPlayer.magModel.materials[0], gPlayer.mSpareMag);
+    for (int i = 0; i < 2; i++) {
+        DrawMesh(gPlayer.handModel.meshes[0], gPlayer.handModel.materials[0], gPlayer.mHand[i]);
+    }
+    int useTex = 1;
+    SetShaderValue(gScene.litShader, gScene.locUseTex, &useTex, SHADER_UNIFORM_INT);
+    DrawMesh(gPlayer.upperFlannelModel.meshes[0], gPlayer.upperFlannelModel.materials[0], gPlayer.mUpper);
+    for (int i = 0; i < 2; i++) {
+        DrawMesh(gPlayer.upperArmModel.meshes[0], gPlayer.upperArmModel.materials[0], gPlayer.mUpperArm[i]);
+        DrawMesh(gPlayer.forearmModel.meshes[0],  gPlayer.forearmModel.materials[0],  gPlayer.mForearm[i]);
+    }
+    useTex = 0;
+    SetShaderValue(gScene.litShader, gScene.locUseTex, &useTex, SHADER_UNIFORM_INT);
+#else
     R3D_Material bodyMat = R3D_GetDefaultMaterial();
     bodyMat.orm.roughness = 0.82f;
     bodyMat.orm.metalness = 0.0f;
@@ -406,6 +482,7 @@ void player_draw(void) {
         R3D_DrawMeshPro(gPlayer.upperArmMesh, flannelMat, gPlayer.mUpperArm[i]);
         R3D_DrawMeshPro(gPlayer.forearmMesh,  flannelMat, gPlayer.mForearm[i]);
     }
+#endif
 }
 
 void player_draw_muzzle_flash(void) {
@@ -425,6 +502,20 @@ void player_draw_muzzle_flash(void) {
 
 void player_cleanup(void) {
     UnloadTexture(gPlayer.plaidTex);
+#if defined(PLATFORM_WEB)
+    UnloadModel(gPlayer.pelvisModel);
+    UnloadModel(gPlayer.thighModel);
+    UnloadModel(gPlayer.shinModel);
+    UnloadModel(gPlayer.bootModel);
+    UnloadModel(gPlayer.upperFlannelModel);
+    UnloadModel(gPlayer.upperGearModel);
+    UnloadModel(gPlayer.headModel);
+    UnloadModel(gPlayer.gunModel);
+    UnloadModel(gPlayer.magModel);
+    UnloadModel(gPlayer.upperArmModel);
+    UnloadModel(gPlayer.forearmModel);
+    UnloadModel(gPlayer.handModel);
+#else
     R3D_UnloadMesh(gPlayer.pelvisMesh);
     R3D_UnloadMesh(gPlayer.thighMesh);
     R3D_UnloadMesh(gPlayer.shinMesh);
@@ -437,4 +528,5 @@ void player_cleanup(void) {
     R3D_UnloadMesh(gPlayer.upperArmMesh);
     R3D_UnloadMesh(gPlayer.forearmMesh);
     R3D_UnloadMesh(gPlayer.handMesh);
+#endif
 }

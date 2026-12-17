@@ -27,7 +27,11 @@
 #define BODY_THICK 0.3f
 
 typedef struct {
+#if defined(PLATFORM_WEB)
+    Model head, jaw, eyes, torso, pelvis, upperArm, forearm, thigh, shin, feet[2];
+#else
     R3D_Mesh head, jaw, eyes, torso, pelvis, upperArm, forearm, thigh, shin, feet[2];
+#endif
 } ZombieKit;
 
 typedef struct {
@@ -43,7 +47,11 @@ static const ZombieLook ZOMBIE_LOOKS[4] = {
 };
 
 static ZombieKit gKits[4];
+#if defined(PLATFORM_WEB)
+static Model gBloodPoolModel;
+#else
 static R3D_Mesh gBloodPoolMesh;
+#endif
 Zombie gZombies[MAX_ZOMBIES];
 int gZombieCount = 0;
 Corpse gCorpses[MAX_CORPSES];
@@ -87,7 +95,11 @@ static void bake_zombie_kit(ZombieKit *kit, const ZombieLook *L, uint32_t seed) 
                              (rng_next(&rng) - 0.5f) * 0.28f, 0.48f, (rng_next(&rng) - 0.6f) * 0.3f, L->hair);
         }
     }
+#if defined(PLATFORM_WEB)
+    kit->head = model_from_blocks(head, hc, &rng, false, gScene.litShader);
+#else
     kit->head = r3d_mesh_from_blocks(head, hc, &rng, false);
+#endif
 
     BlockSpec torso[16];
     int tc = 0;
@@ -110,6 +122,20 @@ static void bake_zombie_kit(ZombieKit *kit, const ZombieLook *L, uint32_t seed) 
             torso[tc++] = BLKB(0.24f, 0.035f, 0.03f, -0.15f, 0.25f + k * 0.08f, 0.2f, BONE, 0, 0, 0, 0.01f);
         }
     }
+#if defined(PLATFORM_WEB)
+    kit->torso = model_from_blocks(torso, tc, &rng, false, gScene.litShader);
+    BlockSpec pelvis[3] = {
+        BLK(0.52f, 0.26f, 0.32f, 0, 0.02f, 0, L->pants),
+        BLKB(0.54f, 0.06f, 0.34f, 0, 0.13f, 0, 0x2a221a, 0, 0, 0, 0.015f),
+        BLKR(0.18f, 0.16f, 0.04f, 0.12f, 0.02f, 0.17f, L->tank ? L->shirt : shirtDk, 0, 0, 0.12f),
+    };
+    kit->pelvis = model_from_blocks(pelvis, 3, &rng, false, gScene.litShader);
+    BlockSpec upArm[2] = {
+        BLK(0.17f, Z_UPPER_ARM + 0.06f, 0.18f, 0, 0, 0, sleeve),
+        BLK(0.19f, 0.07f, 0.2f, 0, -Z_UPPER_ARM * 0.5f + 0.03f, 0, shirtDk),
+    };
+    kit->upperArm = model_from_blocks(upArm, L->tank ? 1 : 2, &rng, false, gScene.litShader);
+#else
     kit->torso = r3d_mesh_from_blocks(torso, tc, &rng, false);
 
     BlockSpec pelvis[3] = {
@@ -124,6 +150,7 @@ static void bake_zombie_kit(ZombieKit *kit, const ZombieLook *L, uint32_t seed) 
         BLK(0.19f, 0.07f, 0.2f, 0, -Z_UPPER_ARM * 0.5f + 0.03f, 0, shirtDk),
     };
     kit->upperArm = r3d_mesh_from_blocks(upArm, L->tank ? 1 : 2, &rng, false);
+#endif
 
     float handY = -Z_FOREARM * 0.5f - 0.06f;
     BlockSpec fore[6] = {
@@ -136,6 +163,37 @@ static void bake_zombie_kit(ZombieKit *kit, const ZombieLook *L, uint32_t seed) 
         fore[3 + i] = BLKB(0.035f, 0.12f, 0.035f, fx[i], handY - 0.12f, 0.02f + rng_next(&rng) * 0.02f,
                            skinDk, 0.2f + rng_next(&rng) * 0.3f, 0, 0, 0.008f);
     }
+#if defined(PLATFORM_WEB)
+    kit->forearm = model_from_blocks(fore, 6, &rng, false, gScene.litShader);
+    BlockSpec thigh = BLK(0.21f, Z_THIGH + 0.06f, 0.23f, 0, 0, 0, L->pants);
+    kit->thigh = model_from_blocks(&thigh, 1, &rng, false, gScene.litShader);
+    BlockSpec shin[2] = {
+        BLK(0.19f, Z_SHIN + 0.05f, 0.21f, 0, 0, 0, L->pants),
+        BLK(0.21f, 0.07f, 0.23f, 0, -Z_SHIN * 0.5f + 0.02f, 0, pantsDk),
+    };
+    kit->shin = model_from_blocks(shin, 2, &rng, false, gScene.litShader);
+    BlockSpec shoe[2] = {
+        BLK(0.22f, 0.12f, 0.34f, 0, -0.05f, 0.05f, L->shoe),
+        BLKB(0.23f, 0.03f, 0.35f, 0, -0.1f, 0.05f, 0x141210, 0, 0, 0, 0.01f),
+    };
+    BlockSpec bare[2] = {
+        BLK(0.18f, 0.08f, 0.3f, 0, -0.07f, 0.06f, skinDk),
+        BLK(0.16f, 0.05f, 0.06f, 0, -0.09f, 0.22f, skinDk),
+    };
+    kit->feet[0] = model_from_blocks(shoe, 2, &rng, false, gScene.litShader);
+    kit->feet[1] = model_from_blocks(L->barefoot ? bare : shoe, 2, &rng, false, gScene.litShader);
+    BlockSpec eyes[2] = {
+        BLKB(0.06f, 0.045f, 0.02f, -0.11f, 0.27f, 0.225f, 0xd9e06a, 0, 0, 0, 0.005f),
+        BLKB(0.06f, 0.045f, 0.02f,  0.11f, 0.27f, 0.225f, 0xd9e06a, 0, 0, 0, 0.005f),
+    };
+    kit->eyes = model_from_blocks(eyes, 2, &rng, false, gScene.litShader);
+    BlockSpec jaw[3] = {
+        BLK(0.36f, 0.09f, 0.3f, 0, -0.015f, 0.15f, L->skin),
+        BLKB(0.22f, 0.025f, 0.03f, 0, 0.035f, 0.29f, BONE, 0, 0, 0, 0.01f),
+        BLKB(0.2f, 0.05f, 0.02f, 0, -0.035f, 0.305f, BLOOD, 0, 0, 0, 0.01f),
+    };
+    kit->jaw = model_from_blocks(jaw, 3, &rng, false, gScene.litShader);
+#else
     kit->forearm = r3d_mesh_from_blocks(fore, 6, &rng, false);
 
     BlockSpec thigh = BLK(0.21f, Z_THIGH + 0.06f, 0.23f, 0, 0, 0, L->pants);
@@ -170,6 +228,7 @@ static void bake_zombie_kit(ZombieKit *kit, const ZombieLook *L, uint32_t seed) 
         BLKB(0.2f, 0.05f, 0.02f, 0, -0.035f, 0.305f, BLOOD, 0, 0, 0, 0.01f),
     };
     kit->jaw = r3d_mesh_from_blocks(jaw, 3, &rng, false);
+#endif
 }
 
 void zombies_init(void) {
@@ -192,8 +251,12 @@ void zombies_init(void) {
                             cosf(a) * r, 0.003f * i, sinf(a) * r, 0x3a0606,
                             0, rng_next(&prng) * 3.0f, 0, 0.008f);
     }
+#if defined(PLATFORM_WEB)
+    gBloodPoolModel = model_from_blocks(slabs, 7, &prng, false, gScene.litShader);
+#else
     gBloodPoolMesh = r3d_mesh_from_blocks(slabs, 7, &prng, false);
     gBloodPoolMesh.shadowCastMode = R3D_SHADOW_CAST_DISABLED;
+#endif
 }
 
 void zombies_clear(void) {
@@ -204,6 +267,19 @@ void zombies_clear(void) {
 
 void zombies_cleanup(void) {
     for (int i = 0; i < 4; i++) {
+#if defined(PLATFORM_WEB)
+        UnloadModel(gKits[i].head);
+        UnloadModel(gKits[i].jaw);
+        UnloadModel(gKits[i].eyes);
+        UnloadModel(gKits[i].torso);
+        UnloadModel(gKits[i].pelvis);
+        UnloadModel(gKits[i].upperArm);
+        UnloadModel(gKits[i].forearm);
+        UnloadModel(gKits[i].thigh);
+        UnloadModel(gKits[i].shin);
+        UnloadModel(gKits[i].feet[0]);
+        UnloadModel(gKits[i].feet[1]);
+#else
         R3D_UnloadMesh(gKits[i].head);
         R3D_UnloadMesh(gKits[i].jaw);
         R3D_UnloadMesh(gKits[i].eyes);
@@ -215,8 +291,13 @@ void zombies_cleanup(void) {
         R3D_UnloadMesh(gKits[i].shin);
         R3D_UnloadMesh(gKits[i].feet[0]);
         R3D_UnloadMesh(gKits[i].feet[1]);
+#endif
     }
+#if defined(PLATFORM_WEB)
+    UnloadModel(gBloodPoolModel);
+#else
     R3D_UnloadMesh(gBloodPoolMesh);
+#endif
 }
 
 static bool offscreen(float x, float z, Camera3D cam) {
@@ -751,6 +832,33 @@ void zombies_update(float dt, bool running, bool titling) {
 
 static void draw_zombie_rig(const Zombie *z, bool drawEyes) {
     const ZombieKit *k = &gKits[z->kit];
+#if defined(PLATFORM_WEB)
+    if (z->hurt > 0.0f) {
+        float em[3] = { 0.38f, 0.41f, 0.31f };
+        SetShaderValue(gScene.litShader, gScene.locEmissive, em, SHADER_UNIFORM_VEC3);
+    }
+
+    DrawMesh(k->pelvis.meshes[0], k->pelvis.materials[0], z->mPelvis);
+    DrawMesh(k->torso.meshes[0],  k->torso.materials[0],  z->mUpper);
+    DrawMesh(k->head.meshes[0],   k->head.materials[0],   z->mHead);
+    DrawMesh(k->jaw.meshes[0],    k->jaw.materials[0],    z->mJaw);
+    for (int i = 0; i < 2; i++) {
+        DrawMesh(k->upperArm.meshes[0], k->upperArm.materials[0], z->mUpperArm[i]);
+        DrawMesh(k->forearm.meshes[0],  k->forearm.materials[0],  z->mForearm[i]);
+        DrawMesh(k->thigh.meshes[0],    k->thigh.materials[0],    z->mThigh[i]);
+        DrawMesh(k->shin.meshes[0],     k->shin.materials[0],     z->mShin[i]);
+        DrawMesh(k->feet[i].meshes[0],  k->feet[i].materials[0],  z->mFoot[i]);
+    }
+
+    if (drawEyes) {
+        float emEye[3] = { 0.55f, 0.58f, 0.25f };
+        SetShaderValue(gScene.litShader, gScene.locEmissive, emEye, SHADER_UNIFORM_VEC3);
+        DrawMesh(k->eyes.meshes[0], k->eyes.materials[0], z->mHead);
+    }
+
+    float zero[3] = { 0, 0, 0 };
+    SetShaderValue(gScene.litShader, gScene.locEmissive, zero, SHADER_UNIFORM_VEC3);
+#else
     R3D_Material mat = R3D_GetDefaultMaterial();
     mat.orm.roughness = 0.85f;
     mat.orm.metalness = 0.0f;
@@ -777,9 +885,25 @@ static void draw_zombie_rig(const Zombie *z, bool drawEyes) {
         eyeMat.emission.energy = 2.2f;
         R3D_DrawMeshPro(k->eyes, eyeMat, z->mHead);
     }
+#endif
 }
 
 void zombies_draw(void) {
+#if defined(PLATFORM_WEB)
+    for (int i = 0; i < MAX_ZOMBIES; i++) {
+        if (gZombies[i].active) draw_zombie_rig(&gZombies[i], true);
+    }
+    for (int i = 0; i < MAX_CORPSES; i++) {
+        Corpse *c = &gCorpses[i];
+        if (!c->active) continue;
+        draw_zombie_rig(&c->z, false);
+        Matrix pm = MatrixMultiply(
+            MatrixScale(c->poolScale, 1.0f, c->poolScale),
+            make_transform_yxz(c->poolPos.x, c->poolPos.y, c->poolPos.z, 0.0f, c->poolRotY, 0.0f)
+        );
+        DrawMesh(gBloodPoolModel.meshes[0], gBloodPoolModel.materials[0], pm);
+    }
+#else
     R3D_Material poolMat = R3D_GetDefaultMaterial();
     poolMat.orm.roughness = 0.15f;
     poolMat.orm.metalness = 0.0f;
@@ -797,4 +921,5 @@ void zombies_draw(void) {
         );
         R3D_DrawMeshPro(gBloodPoolMesh, poolMat, pm);
     }
+#endif
 }

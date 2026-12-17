@@ -27,21 +27,23 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(raylib)
 
-# Fetch R3D v0.11.0
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
-set(R3D_RAYLIB_VENDORED OFF CACHE BOOL "" FORCE)
-set(R3D_SUPPORT_ASSIMP OFF CACHE BOOL "" FORCE)
-set(R3D_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(R3D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(
-  r3d
-  GIT_REPOSITORY https://github.com/Bigfoot71/r3d.git
-  GIT_TAG v0.11.0
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(r3d)
-if(TARGET r3d)
-  target_compile_options(r3d PRIVATE -include ${CMAKE_SOURCE_DIR}/cmake/r3d_compat.h)
+# Fetch R3D v0.11.0 (Desktop only)
+if(NOT EMSCRIPTEN AND NOT TARGET_WEB)
+  list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
+  set(R3D_RAYLIB_VENDORED OFF CACHE BOOL "" FORCE)
+  set(R3D_SUPPORT_ASSIMP OFF CACHE BOOL "" FORCE)
+  set(R3D_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(R3D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    r3d
+    GIT_REPOSITORY https://github.com/Bigfoot71/r3d.git
+    GIT_TAG v0.11.0
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(r3d)
+  if(TARGET r3d)
+    target_compile_options(r3d PRIVATE -include ${CMAKE_SOURCE_DIR}/cmake/r3d_compat.h)
+  endif()
 endif()
 
 add_executable(abandon_all_hope
@@ -71,14 +73,10 @@ add_executable(abandon_all_hope
   src/game.c
 )
 
-target_include_directories(abandon_all_hope PRIVATE
-  src
-  ${r3d_SOURCE_DIR}/include
-  ${r3d_BINARY_DIR}/generated/include
-)
 if(EMSCRIPTEN OR TARGET_WEB)
+  target_include_directories(abandon_all_hope PRIVATE src)
   target_compile_definitions(abandon_all_hope PRIVATE PLATFORM_WEB)
-  target_link_libraries(abandon_all_hope PRIVATE r3d raylib m)
+  target_link_libraries(abandon_all_hope PRIVATE raylib m)
   target_link_options(abandon_all_hope PRIVATE
     -sUSE_GLFW=3
     -sALLOW_MEMORY_GROWTH=1
@@ -89,6 +87,11 @@ if(EMSCRIPTEN OR TARGET_WEB)
     --preload-file ${CMAKE_SOURCE_DIR}/assets@/assets
   )
 else()
+  target_include_directories(abandon_all_hope PRIVATE
+    src
+    ${r3d_SOURCE_DIR}/include
+    ${r3d_BINARY_DIR}/generated/include
+  )
   target_link_libraries(abandon_all_hope PRIVATE r3d raylib m pthread)
   add_custom_command(TARGET abandon_all_hope POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory

@@ -35,6 +35,23 @@ typedef struct {
     int clearingCount;
 
     Texture2D groundTex;
+#if defined(PLATFORM_WEB)
+    Model groundModel;
+    Model floorBaseModel;
+    Model floorModel;
+    Model wallModel;
+    Model yardModel;
+    Model lanternGlassModel;
+
+    Model treeModelsNear[5];
+    Model treeModelsFar[5];
+    PropInstance trees[FOREST_COUNT];
+    int treeCount;
+
+    Model brushModels[3];
+    PropInstance brush[BRUSH_COUNT];
+    int brushCount;
+#else
     R3D_Mesh groundMesh;
     R3D_Mesh floorBaseMesh;
     R3D_Mesh floorMesh;
@@ -52,6 +69,7 @@ typedef struct {
     R3D_Mesh brushMeshes[3];
     R3D_InstanceBuffer brushInst[3];
     int brushKindCount[3];
+#endif
 
     Texture2D moonTex;
     Vector3 lanternPos;

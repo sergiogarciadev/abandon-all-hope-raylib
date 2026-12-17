@@ -20,7 +20,11 @@ typedef struct {
 } DropItem;
 
 static DropItem gDrops[MAX_DROPS];
+#if defined(PLATFORM_WEB)
+static Model gDropModels[3];
+#else
 static R3D_Mesh gDropMeshes[3];
+#endif
 static DropCollectCallback gCollectCb = NULL;
 
 static const char *DROP_NAMES[3] = { "+1 HEALTH", "DOUBLE DAMAGE", "BOTTOMLESS MAG" };
@@ -42,7 +46,11 @@ void drops_init(void) {
         BLKB(0.24f, 0.08f, 0.02f, 0, 0, 0.185f, 0xc8302a, 0, 0, 0, 0.006f),
         BLKB(0.08f, 0.22f, 0.022f, 0, 0, 0.186f, 0xc8302a, 0, 0, 0, 0.006f),
     };
+#if defined(PLATFORM_WEB)
+    gDropModels[DROP_MED] = model_from_blocks(med, 5, &rng, false, gScene.litShader);
+#else
     gDropMeshes[DROP_MED] = r3d_mesh_from_blocks(med, 5, &rng, false);
+#endif
 
     BlockSpec dmg[6] = {
         BLKB(0.13f, 0.3f, 0.13f, -0.09f, -0.06f, 0, 0xc9a14a, 0, 0, 0, 0.03f),
@@ -52,7 +60,11 @@ void drops_init(void) {
         BLKB(0.06f, 0.07f, 0.06f, -0.09f, 0.27f, 0, 0xff9a5a, 0, 0, 0, 0.02f),
         BLKB(0.06f, 0.07f, 0.06f,  0.09f, 0.27f, 0, 0xff9a5a, 0, 0, 0, 0.02f),
     };
+#if defined(PLATFORM_WEB)
+    gDropModels[DROP_DMG] = model_from_blocks(dmg, 6, &rng, false, gScene.litShader);
+#else
     gDropMeshes[DROP_DMG] = r3d_mesh_from_blocks(dmg, 6, &rng, false);
+#endif
 
     BlockSpec ammo[4] = {
         BLKB(0.52f, 0.3f, 0.28f, 0, 0, 0, 0x4f5634, 0, 0, 0, 0.04f),
@@ -60,7 +72,11 @@ void drops_init(void) {
         BLKB(0.24f, 0.04f, 0.06f, 0, 0.215f, 0, 0x2a2c24, 0, 0, 0, 0.01f),
         BLKB(0.3f, 0.06f, 0.006f, 0, 0, 0.143f, 0xd8b84a, 0, 0, 0, 0.002f),
     };
+#if defined(PLATFORM_WEB)
+    gDropModels[DROP_AMMO] = model_from_blocks(ammo, 4, &rng, false, gScene.litShader);
+#else
     gDropMeshes[DROP_AMMO] = r3d_mesh_from_blocks(ammo, 4, &rng, false);
+#endif
 }
 
 void drops_clear(void) {
@@ -68,7 +84,11 @@ void drops_clear(void) {
 }
 
 void drops_cleanup(void) {
+#if defined(PLATFORM_WEB)
+    for (int i = 0; i < 3; i++) UnloadModel(gDropModels[i]);
+#else
     for (int i = 0; i < 3; i++) R3D_UnloadMesh(gDropMeshes[i]);
+#endif
 }
 
 void drops_maybe_spawn(Vector3 pos) {
@@ -156,16 +176,24 @@ void drops_draw(void) {
         DropItem *d = &gDrops[i];
         if (!d->active || !d->visible) continue;
 
+        Matrix m = MatrixMultiply(
+            MatrixScale(1.25f, 1.25f, 1.25f),
+            make_transform_yxz(d->pos.x, d->pos.y, d->pos.z, 0.0f, d->rotY, 0.0f)
+        );
+#if defined(PLATFORM_WEB)
+        float em[3] = { 0.11f, 0.11f, 0.11f };
+        SetShaderValue(gScene.litShader, gScene.locEmissive, em, SHADER_UNIFORM_VEC3);
+        DrawMesh(gDropModels[d->kind].meshes[0], gDropModels[d->kind].materials[0], m);
+        float zero[3] = { 0, 0, 0 };
+        SetShaderValue(gScene.litShader, gScene.locEmissive, zero, SHADER_UNIFORM_VEC3);
+#else
         R3D_Material mat = R3D_GetDefaultMaterial();
         mat.orm.roughness = 0.45f;
         mat.orm.metalness = 0.25f;
         mat.emission.color = hex_color(DROP_COLORS[d->kind], 255);
         mat.emission.energy = 0.35f;
-        Matrix m = MatrixMultiply(
-            MatrixScale(1.25f, 1.25f, 1.25f),
-            make_transform_yxz(d->pos.x, d->pos.y, d->pos.z, 0.0f, d->rotY, 0.0f)
-        );
         R3D_DrawMeshPro(gDropMeshes[d->kind], mat, m);
+#endif
     }
 }
 

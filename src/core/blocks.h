@@ -2,7 +2,9 @@
 #define BLOCKS_H
 
 #include "raylib.h"
+#if !defined(PLATFORM_WEB)
 #include "r3d/r3d.h"
+#endif
 #include "math_util.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -36,8 +38,10 @@ void batch_add(BlockBatch *b, const BlockSpec *blocks, int n, SeededRng *rng, co
 Mesh batch_build_mesh(BlockBatch *b);
 Model model_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool flat, Shader shader);
 Mesh mesh_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool flat);
+#if !defined(PLATFORM_WEB)
 R3D_Mesh r3d_batch_build_mesh(BlockBatch *b);
 R3D_Mesh r3d_mesh_from_blocks(const BlockSpec *blocks, int n, SeededRng *rng, bool flat);
+#endif
 
 Matrix make_transform_yxz(float x, float y, float z, float rx, float ry, float rz);
 

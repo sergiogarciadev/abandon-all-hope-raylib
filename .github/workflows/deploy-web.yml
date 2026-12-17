@@ -1,0 +1,58 @@
+name: Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Configure Web Build
+        run: emcmake cmake -B build-web -DTARGET_WEB=ON -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Web Target
+        run: cmake --build build-web -j$(nproc)
+
+      - name: Stage GitHub Pages Artifact
+        run: |
+          mkdir -p dist
+          cp build-web/abandon_all_hope.html dist/index.html
+          cp build-web/abandon_all_hope.js dist/
+          cp build-web/abandon_all_hope.wasm dist/
+          cp build-web/abandon_all_hope.data dist/
+          touch dist/.nojekyll
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

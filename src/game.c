@@ -358,6 +358,20 @@ void game_draw(void) {
     BeginDrawing();
     ClearBackground(gScene.fogColor);
 
+#if defined(PLATFORM_WEB)
+    BeginMode3D(gScene.camera);
+    world_draw(gPlayer.position);
+    player_draw();
+    player_draw_muzzle_flash();
+    zombies_draw();
+    drops_draw();
+    drops_draw_glow();
+    weapon_draw_bullets();
+    effects_draw();
+    effects_draw_smoke();
+    weather_draw();
+    EndMode3D();
+#else
     R3D_Begin(gScene.camera);
     world_draw(gPlayer.position);
     player_draw();
@@ -373,6 +387,7 @@ void game_draw(void) {
     effects_draw_smoke();
     weather_draw();
     EndMode3D();
+#endif
 
     if (gScreen == SCREEN_PLAYING || gScreen == SCREEN_PAUSED) {
         hud_draw();
